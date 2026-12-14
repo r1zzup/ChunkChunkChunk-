@@ -1,0 +1,2660 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chunking 实时透视镜</title>
+<script async src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>
+/* Local styles keep the file usable without a network connection. */
+:root{color-scheme:light;--scroll:#b0bbce;--page:#f5f7fb;--panel:#fff;--ink:#17213a;--body:#34415c;--muted:#56657e;--line:#e1e6ef;--well:#f3f5fa;--field:#fff;--brand:#5146e5;--tint:#efefff;--rail:#e4e8f1;--red:#bf2b42;--orange:#9e5006;--danger:#fff0f1;--caution:#fff5e6;--shadow:0 2px 4px #16245004,0 1px 2px #16245003}
+html.dark{color-scheme:dark;--scroll:#52617e;--page:#101420;--panel:#1a2131;--ink:#edf2ff;--body:#d0daef;--muted:#b2bfd6;--line:#303b51;--well:#242e42;--field:#151d2d;--brand:#aba4ff;--tint:#343358;--rail:#39445c;--red:#ff93a0;--orange:#ffb85d;--danger:#482834;--caution:#463322}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--ink);font:14px/1.5 'Segoe UI','Microsoft YaHei UI','PingFang SC',sans-serif;margin:0}
+button,select,input,textarea{font:inherit;color:inherit;margin:0}
+button,select{cursor:pointer}
+button{border:0;background:none;padding:0;transition:background .15s,color .15s}
+button:hover{color:var(--brand);background:var(--tint)}
+button:disabled{cursor:default;opacity:.5}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+input,textarea,select{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 11px;min-width:0}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--tint)}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+h1,h2,h3,p{margin:0}
+h1{font-size:20px;letter-spacing:-.45px;font-weight:700}
+h2{font-size:16px;font-weight:650}
+h3,.label{font-size:14px;font-weight:600}
+[hidden]{display:none!important}
+svg{width:18px;height:18px;display:inline-block;flex:none;vertical-align:middle}
+.flex{display:flex}.items-center{align-items:center}.justify-between{justify-content:space-between}.gap-2{gap:8px}.gap-3{gap:12px}.grow{flex-grow:1}.min-w-0{min-width:0}
+.row,.btn,.icon,.seg button,.tag,.warn{display:flex;align-items:center;justify-content:center;gap:7px}
+.row{justify-content:flex-start}
+.muted,.icon{color:var(--muted)}
+.small{font-size:12px}
+.mono{font-family:Consolas,'SFMono-Regular',monospace}
+.btn{border:1px solid var(--line);background:var(--panel);font-weight:500;font-size:13px;height:36px;border-radius:8px;padding:0 13px;color:var(--body);white-space:nowrap}
+.btn svg,.mini svg,.seg svg{width:16px;height:16px}
+.btn.primary{background:#554ae8;color:white;border-color:#554ae8;box-shadow:0 2px 4px #4438ca20}
+.btn.primary:hover{background:#4338ca}
+.icon{height:31px;width:31px;border-radius:7px;flex:none}
+.mini{font-size:13px;border-radius:6px;padding:5px 7px;color:var(--muted);gap:5px;white-space:nowrap}
+.sep{height:18px;width:1px;background:var(--line);margin:0 5px;flex:none}
+.wrap{width:min(100%,1740px);padding:0 28px;margin:auto}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+header>.wrap{min-height:68px;gap:12px}
+.logo{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,#7667ff,#4536dc);box-shadow:0 3px 8px #4f46e52c;color:white}
+.logo svg{width:25px;height:25px}
+.live{font-size:12px;font-weight:500;color:#06735c;gap:6px;background:#e9faf4;padding:3px 9px;border-radius:20px;margin-left:3px}
+.live:before{content:'';width:6px;height:6px;border-radius:50%;background:#10b981}
+.dark .live{background:#163c37;color:#69e6ba}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:var(--shadow);min-width:0}
+#metrics{display:grid;grid-template-columns:repeat(6,1fr);margin:20px 0;align-items:center;padding:19px 0}
+.metric{padding:0 clamp(12px,1.85vw,34px);display:flex;align-items:center;gap:13px;position:relative;min-width:0}
+.metric+.metric:before{position:absolute;content:'';background:var(--line);width:1px;left:0;height:38px}
+.metric .tile{width:40px;height:40px;display:grid;place-items:center;background:var(--bg);color:var(--fg);border-radius:11px;flex:none}
+.tile svg{width:21px;height:21px}
+.metric dt{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.metric dd{margin:3px 0 0;font-weight:650;line-height:1.15;letter-spacing:-.65px;font-variant-numeric:tabular-nums;font-size:24px}
+.unit{font-size:12px;letter-spacing:0;color:var(--muted);font-weight:400;margin-left:5px}
+.workspace{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;align-items:start;padding-bottom:26px}
+.workspace.folded{grid-template-columns:46px minmax(0,1fr);gap:14px}
+aside{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto;scrollbar-width:thin}
+.hd{min-height:55px;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;gap:8px}
+.hd h2,.searchlabel{display:flex;align-items:center;gap:9px;white-space:nowrap}
+.hd h2 svg,.searchlabel svg{color:var(--brand);width:19px;height:19px}
+aside .hd,.source .hd{border-bottom:1px solid var(--line)}
+.folded aside .hd{padding:6px;min-height:44px;border:0}
+.folded aside :is(.hd h2,.controls){display:none}
+.group{padding:18px 20px}
+.group+.group{border-top:1px solid var(--line)}
+.seg{display:flex;background:var(--well);padding:4px;border-radius:9px;gap:2px}
+.seg button{height:30px;flex:1;border-radius:6px;padding:0 10px;font-size:13px;font-weight:500;color:var(--muted);white-space:nowrap}
+.seg button:hover{color:var(--brand)}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--brand);font-weight:600;box-shadow:0 1px 4px #18264718}
+#modes{margin:11px 0 15px}
+#modes button{padding:0 6px}
+.chips{display:flex;gap:5px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.chips span{background:var(--well);border:1px solid var(--line);font:13px/24px Consolas,monospace;text-align:center;border-radius:5px;padding:0 6px;min-width:24px;color:var(--body)}
+.sub{font-size:13px;color:var(--body)}
+#editSep{padding:3px;width:24px;height:24px}
+#editSep svg{width:15px}
+#seps,#pattern{margin-top:7px;width:100%;font-size:13px}
+#seps{resize:vertical;display:block}
+#err{color:var(--red);background:var(--danger);border-radius:8px;font-size:13px;padding:9px 10px;margin-top:10px;overflow-wrap:anywhere}
+.slider+.slider{margin-top:19px}
+.num{width:67px;height:31px;padding:3px 5px;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;appearance:textfield}
+.num::-webkit-inner-spin-button,.num::-webkit-outer-spin-button{appearance:none;margin:0}
+input[type=range]{display:block;appearance:none;width:100%;height:18px;border:none;background:transparent;padding:0;cursor:pointer;margin:7px 0 1px;box-shadow:none}
+input[type=range]:focus-visible{outline:2px solid var(--tint)}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:9px;background:linear-gradient(to right,var(--brand) var(--pct),var(--rail) var(--pct))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:16px;background:white;border:3px solid var(--brand);box-shadow:0 1px 3px #20206030;margin-top:-5.5px;border-radius:50%}
+input[type=range]::-moz-range-track{height:5px;border-radius:9px;background:var(--rail)}
+input[type=range]::-moz-range-progress{height:5px;background:var(--brand);border-radius:9px}
+input[type=range]::-moz-range-thumb{width:11px;height:11px;background:white;border:3px solid var(--brand);border-radius:50%}
+.limits{color:var(--muted);font-size:11px}
+.switch{cursor:pointer;color:var(--body);font-size:13.5px}
+.switch+.switch{margin-top:15px}
+.switch input{appearance:none;cursor:pointer;position:relative;border:none;background:#c6cddd;width:34px;height:20px;border-radius:20px;padding:0;transition:background .2s}
+.switch input:checked{background:#564be6}
+.switch input:after{position:absolute;content:'';height:16px;width:16px;left:2px;top:2px;border-radius:50%;background:white;transition:transform .18s;box-shadow:0 1px 3px #1520502b}
+.switch input:checked:after{transform:translateX(14px)}
+.count{padding:1px 7px;border-radius:6px;background:var(--well);font-size:12px;color:var(--muted)}
+.problem{width:100%;display:flex;align-items:center;gap:7px;text-align:left;color:var(--body);font-size:12px;margin-top:9px;padding:8px;border-radius:7px;background:var(--well)}
+.problem svg:last-child{margin-left:auto;width:14px;color:var(--muted)}
+.severe{color:var(--red)}.moderate{color:var(--orange)}
+#issues{max-height:240px;overflow:auto;margin-top:6px}
+#main{display:flex;flex-direction:column;gap:16px;min-width:0}
+#source{display:block;width:100%;padding:13px 20px;height:143px;min-height:90px;resize:vertical;line-height:1.8;font-size:14px;color:var(--body);border:0;border-radius:0 0 14px 14px;background:transparent;scrollbar-width:thin}
+#source:focus{box-shadow:inset 0 0 0 2px var(--brand)}
+.source{position:relative}
+.source.drag:after{position:absolute;content:'松开以导入 TXT / MD 文件';inset:0;display:grid;place-items:center;border-radius:14px;border:2px dashed var(--brand);background:var(--tint);color:var(--brand);pointer-events:none;font-weight:600}
+.searchbar{display:flex;align-items:center;gap:16px;padding:14px 20px}
+.searchlabel{font-weight:600;font-size:15px}
+.tag{font-size:11px;color:var(--brand);background:var(--tint);border-radius:5px;padding:2px 6px;font-weight:600}
+#query{width:100%;height:38px;font-size:13px}
+.topk{font-size:13px;font-weight:500;white-space:nowrap;color:var(--body)}
+#k{height:38px;padding:0 10px;width:66px}
+.preview .hd{padding-top:14px;padding-bottom:12px}
+.legend{font-size:12px;color:var(--muted);gap:15px}
+.legend i{height:12px;width:17px;border-radius:3px;background:#e7edfd}
+.legend svg{height:14px;width:14px}
+.preview .seg button{padding:0 13px}
+.track{display:flex;border-radius:5px;height:12px;overflow:hidden;background:var(--well);margin:2px 20px 0}
+.track button{height:100%;min-width:0;position:relative;background-color:var(--map)}
+.track button:hover,.track .selected{filter:saturate(170%) brightness(.87)}
+.track .issuepin:after{content:"";position:absolute;right:0;top:0;height:100%;border-right:2px solid var(--orange)}
+.track .issuepin.serious:after{border-color:var(--red)}
+.output{padding:18px 20px 24px;min-height:190px}
+.resultInfo{font-size:13px;color:var(--muted);padding:12px 20px 0}
+.c0{--wash:#e1eeff;--tone:#194ea5;--map:#a7caff;--badge:#bfdafe}
+.c1{--wash:#fff1cf;--tone:#7c4704;--map:#ffd380;--badge:#ffe09b}
+.c2{--wash:#eee6ff;--tone:#622aa8;--map:#cbb1fe;--badge:#ddcaff}
+.c3{--wash:#d8f6f6;--tone:#075d66;--map:#7adddd;--badge:#a5eaea}
+.dark .c0{--wash:#223e61;--tone:#b2d3ff;--map:#4368a2;--badge:#294f85}
+.dark .c1{--wash:#463921;--tone:#ffda8d;--map:#a67727;--badge:#67502a}
+.dark .c2{--wash:#382f56;--tone:#dbc3ff;--map:#7555aa;--badge:#563e82}
+.dark .c3{--wash:#193d46;--tone:#98f3f3;--map:#227d86;--badge:#215763}
+.flow{font-size:15px;line-height:2.02;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+.piece{background-color:var(--wash);padding:4px 0;cursor:pointer;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.overlap,.legend .overlap{background-image:repeating-linear-gradient(130deg,transparent 0 4px,#7273d54a 4px 6px);border-bottom:2px dashed #8884e6}
+.track .overlap{background-image:repeating-linear-gradient(130deg,#fff6 0 3px,#524abb55 3px 5px);border:0}
+.badge,.rank{display:inline-flex;align-items:center;vertical-align:1px;border-radius:6px;padding:2px 7px;font:600 11.5px/1.5 Consolas,monospace;white-space:nowrap;user-select:none;color:var(--tone);background:var(--badge);margin:0 5px 0 0;cursor:pointer}
+.badge.orphan{color:var(--red);background:var(--danger);box-shadow:inset 0 0 0 1px var(--red)}
+.rank{background:#5446db;color:#fff}
+.warn{display:inline-flex;vertical-align:middle;border-radius:5px;padding:2px;margin:0 3px;background:var(--caution);cursor:help}
+.warn.severe{background:var(--danger)}
+.warn svg{width:16px;height:16px}
+.piece.hit{box-shadow:inset 0 0 0 2px var(--tone)}
+.opacity-35{opacity:.35}
+.focus>.faded{opacity:.24}
+.focus .selected{opacity:1;filter:saturate(140%)}
+.piece.selected{background-color:var(--badge)}
+.cardlist{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr))}
+.chunk{padding:15px;border-radius:10px;background:var(--wash);border:1px solid var(--badge);border-left:4px solid var(--map);cursor:pointer;min-width:0}
+.chunk.hit,.chunk.selected{box-shadow:inset 0 0 0 2px var(--tone)}
+.chunk p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.8;margin-top:9px}
+.chunk .meta{flex-wrap:wrap;gap:5px}
+.chunk .badge{margin:0}
+.empty{padding:36px 0;text-align:center;color:var(--muted)}
+#tip,#toast{position:fixed;background:#1a2339;color:#fff;font-size:13px;border-radius:8px;box-shadow:0 5px 24px #10183030;padding:9px 13px;pointer-events:none;z-index:9;max-width:min(94vw,400px);white-space:pre-line}
+#toast{bottom:28px;left:50%;transform:translateX(-50%);z-index:10}
+@media(max-width:1150px){
+ .wrap{padding:0 18px}.workspace{gap:15px}.metric{gap:9px;padding:0 12px}.metric .tile{width:34px;height:34px}.metric dd{font-size:21px}.legend{gap:9px}
+ .searchbar{gap:10px}.preview .seg button{padding:0 9px}.hd{padding-left:16px;padding-right:16px}
+}
+@media(max-width:990px){
+ .metric .tile{display:none}.metric{text-align:center;justify-content:center}.live,.legend{display:none}
+ .searchbar{flex-wrap:wrap}.searchlabel{width:100%}.workspace{grid-template-columns:285px minmax(0,1fr)}.group{padding:16px}
+ .chips{gap:3px}.chips span{min-width:22px;padding:0 5px}
+}
+@media(max-width:780px){
+ .wrap{padding:0 12px}header>.wrap{flex-wrap:wrap;padding:11px 12px}
+ .workspace,.workspace.folded{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+ aside{position:static;max-height:none}.folded aside .hd h2{display:flex}.folded aside .hd{padding:8px 16px}
+ #metrics{grid-template-columns:repeat(3,1fr);gap:15px 0;padding:14px 0;margin:12px 0}.metric:nth-child(4):before{display:none}.metric .tile{display:grid}
+ #main{gap:12px}.hd{padding:9px 12px;min-height:48px}.searchbar{padding:12px}.searchlabel{width:auto}
+ .output{padding:14px}.track{margin:2px 14px}.group{padding:14px 16px}
+}
+@media(max-width:615px){
+ h1{font-size:18px}.actions{width:100%;justify-content:space-between}.actions .sep{display:none}
+ .metric .tile{display:none}.metric{padding:0 2px}.metric dd{font-size:19px}.metric dt{font-size:12px}
+ .mini{padding:4px}.source .hd .sep{display:none}
+ .hd h2{font-size:15px;gap:5px}.preview .seg button{font-size:12px;padding:0 6px;gap:4px}
+ #source{padding:10px 13px}.flow{font-size:14px}.logo{height:31px;width:31px}.live{display:flex}
+}
+/* Presets, comparison columns and batch evaluation */
+:root{--good:#06755d;--fresh:#e6f8f1;--alt:#086b80;--aqua:#e3f6fa}
+html.dark{--good:#6de4b8;--fresh:#173c36;--alt:#74dbe9;--aqua:#1b3d4a}
+.presetBox{padding-top:14px;padding-bottom:15px}
+.presetBox>.row{margin-top:8px}
+#preset{font-size:13px;width:100%;height:36px;padding:0 9px}
+#savePreset,#batchOpen,#copyAB{color:var(--brand)}
+#savePreset{font-size:12px;padding-right:0}
+#deletePreset:hover{background:var(--danger);color:var(--red)}
+#compare[aria-pressed=true]{color:var(--brand);border-color:var(--brand);background:var(--tint)}
+#editPlan{margin:16px 20px 0}
+#editPlan button[data-key=B][aria-pressed=true]{color:var(--alt)}
+.planPair{display:flex;gap:13px;align-items:center;letter-spacing:0}
+.planPair span{font-size:18px;white-space:nowrap}
+.planPair i{font-size:11px;margin-right:4px;color:var(--brand);font-style:normal}
+.planPair span+span i{color:var(--alt)}
+#panes.dual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
+.pane{min-width:0}
+#paneB{border-left:1px solid var(--line)}
+.planControls{padding:15px 18px 12px;--accent:var(--brand);--accentBg:var(--tint)}
+#toolsB{--accent:var(--alt);--accentBg:var(--aqua)}
+.comparing #source{height:104px}
+.comparing #main{gap:12px}
+.planControls>.flex{min-height:28px}
+.planName{font-size:15px;font-weight:650;gap:8px}
+.planName:before{content:'';background:var(--accent);width:4px;height:16px;border-radius:3px}
+.planName button{font-size:12px;font-weight:500;color:var(--muted);background:var(--well);padding:3px 8px;border-radius:6px}
+.planName button[aria-pressed=true],.planName button:hover{color:var(--accent);background:var(--accentBg)}
+#copyAB{font-size:12px}
+.compact{display:grid;grid-template-columns:minmax(113px,1.35fr) minmax(78px,1fr) minmax(66px,1fr);gap:9px;margin:12px 0}
+.compact label{font-size:12px;color:var(--muted);min-width:0}
+.compact :is(select,input),.planPattern input{display:block;width:100%;margin-top:4px;height:33px;font-size:13px;border-radius:7px;padding:0 8px;color:var(--ink)}
+.planPattern{margin:0 0 12px}
+.planPattern label{font-size:12px;flex:none}
+.planPattern input{margin:0;min-width:0}
+.planStats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--well);padding:9px 3px;border-radius:9px;text-align:center}
+.planStats dt{font-size:12px;color:var(--muted)}
+.planStats dd{margin:1px 0 0;font-weight:650;font-size:17px;font-variant-numeric:tabular-nums}
+.planStats .changed{color:var(--accent)}
+.planStats .worse{color:var(--orange)}
+.better{color:var(--good)}
+.planError{font-size:12px;background:var(--danger);color:var(--red);padding:7px 8px;border-radius:6px;margin-top:9px}
+.dual .track{margin-inline:18px}
+.dual .output{padding:14px 18px 20px}
+.dual .flow{font-size:14px;line-height:2.1}
+.dual .cardlist{grid-template-columns:minmax(0,1fr)}
+.dual .resultInfo{padding-inline:18px}
+dialog{color:var(--ink);border:1px solid var(--line);background:var(--panel);width:min(420px,94vw);max-width:96vw;max-height:90vh;max-height:90dvh;padding:0;margin:auto;border-radius:15px;box-shadow:0 24px 80px #10183030;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(16,24,46,.42);backdrop-filter:blur(3px)}
+body:has(dialog[open]){overflow:hidden}
+dialog .hd{border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:2}
+.modalBody{padding:18px 21px 21px;overflow-wrap:anywhere}
+.modalActions{margin-top:20px;justify-content:flex-end}
+#presetInfo{margin-bottom:15px}
+#presetName,#questions{display:block;width:100%;margin-top:7px}
+#presetError:not(:empty){margin-top:8px}
+#batchDialog{width:min(840px,94vw)}
+#batchDialog.compareBatch{width:min(1060px,95vw)}
+#questions{resize:vertical;font-size:14px;line-height:1.65;min-height:78px;height:103px}
+.batchActions{margin-top:12px;gap:12px;flex-wrap:wrap}
+#batchRun{margin-left:auto}
+.summaryGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;margin:18px 0 10px}
+.summaryBox>dl{margin:0;display:flex;align-items:center;justify-content:space-evenly;gap:8px}
+.summaryBox{padding:14px;border-radius:10px;background:var(--well);border:1px solid var(--line)}
+.summaryBox .tag{font-size:13px;padding:4px 9px;white-space:nowrap}
+.summaryBox+.summaryBox .tag{background:var(--aqua);color:var(--alt)}
+.summaryBox dt{font-size:12px;color:var(--muted)}
+.summaryBox dd{margin:1px 0 0;font-size:21px;font-weight:650;line-height:1.2}
+.batchNote{font-size:12px;color:var(--muted);margin-bottom:12px}
+#batchResult .feedback{padding:24px 5px 4px;text-align:center;color:var(--muted)}
+.evalTable{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.evalRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);font-size:13px}
+.compareBatch .evalRow{grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.65fr))}
+.evalRow+.evalRow{border-top:1px solid var(--line)}
+.evalRow>div{padding:13px 14px;min-width:0}
+.evalRow>div+div{border-left:1px solid var(--line)}
+.evalHead{background:var(--well);font-size:12px;color:var(--muted);font-weight:600}
+.evalHead>div{padding:9px 14px}
+.evalQuestion{font-weight:550;align-self:center}
+.evalQuestion span{margin-right:7px;color:var(--muted);font-size:12px}
+.jumpable,.evalHit[data-jump]{cursor:pointer}
+.jumpable:hover,.evalHit[data-jump]:hover{background:var(--tint)}
+.evalHit:focus-visible,.evalQuestion:focus-visible{outline-offset:-3px}
+.evalHit .sub{color:var(--muted);line-height:1.65;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px}
+.topLine{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.topLine b{color:var(--brand)}
+.compareBatch .evalHit:last-child b{color:var(--alt)}
+.topLine em{color:var(--orange);background:var(--caution);font-size:11px;font-style:normal;padding:1px 5px;border-radius:4px}
+.otherHits{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.otherHits button{font-size:11.5px;color:var(--body);background:var(--panel);border-radius:5px;border:1px solid var(--line);padding:2px 6px}
+.otherHits button:hover{border-color:var(--brand);color:var(--brand)}
+.mobilePlan{display:none}
+#toast:has(button){pointer-events:auto;display:flex;align-items:center;gap:16px;white-space:nowrap}
+#toast button{color:#b9c5ff;text-decoration:underline}
+#toast button:hover{background:transparent;color:white}
+@media(min-width:691px){
+ @supports(grid-template-rows:subgrid){
+  .dual .pane{display:grid;grid-row:span 4;grid-template-rows:subgrid}
+  .dual .planControls{display:flex;flex-direction:column}
+  .dual .planStats{margin-top:auto}
+  .dual .track{grid-row:2}
+  .dual .resultInfo{grid-row:3}
+  .dual .output{grid-row:4;align-content:start}
+ }
+}
+@media(max-height:820px) and (min-width:991px){
+ .comparing #metrics{margin-block:12px;padding-block:12px}
+ .comparing .hd{padding-block:7px;min-height:46px}
+ .comparing .searchbar{padding-block:9px}
+ .comparing .planControls{padding-block:8px}
+ .comparing .compact{margin-block:7px}
+ .comparing .planStats{padding-block:6px}
+}
+@media(max-width:1320px){
+ .planPair{gap:7px}.planPair span{font-size:16px}
+ body.comparing .metric:nth-child(n+3) .tile{display:none}
+}
+@media(max-width:1150px){
+ .planControls{padding-inline:12px}.dual .track{margin-inline:12px}.dual .output{padding-inline:12px}
+ .compact{gap:5px}.compact :is(input,select){padding:0 5px}
+ .planStats dt{font-size:11px}.planStats{gap:0}
+ .searchbar{gap:8px;padding-inline:14px}.searchlabel{gap:6px}
+ #query{width:0;flex:1}
+}
+@media(max-width:1040px) and (min-width:781px){
+ body.comparing .workspace:not(.folded){grid-template-columns:1fr}
+ body.comparing aside{position:static;max-height:none}
+ body.comparing .workspace:not(.folded) .controls{display:grid;grid-template-columns:1fr 1fr}
+ body.comparing .group:has(#sliders){grid-column:2;grid-row:1 / 4}
+ body.comparing #editPlan{align-self:start}
+}
+@media(max-width:940px){
+ header>.wrap{flex-wrap:wrap;padding-block:10px}
+ .actions{gap:5px}.actions .btn{padding:0 9px}
+ .planPair{gap:6px}.planPair span{font-size:15px}
+}
+@media(max-width:780px){
+ .searchlabel{width:100%}#query{min-width:100px}
+
+ .actions .btn{font-size:12px}
+ .summaryBox{padding:12px 8px}
+ .summaryBox dt{font-size:11px}
+}
+@media(max-width:690px){
+ #panes.dual{grid-template-columns:1fr}
+ #paneB{border-left:0;border-top:1px solid var(--line)}
+ #batchDialog .modalBody{padding:12px}.batchActions{gap:8px}
+ .evalRow,.compareBatch .evalRow{grid-template-columns:1fr}
+ .evalHead{display:none}
+ .evalRow>div+div{border:0;padding-top:4px}
+ .evalQuestion{background:var(--well);margin-bottom:8px}
+ .mobilePlan{display:inline-block;font-size:12px;color:var(--muted);margin-right:6px}
+ .summaryGrid{gap:8px}
+ .summaryBox .tag{padding:3px 5px;font-size:12px}
+ .summaryBox dd{font-size:18px}
+}
+@media(max-width:615px){
+ .actions{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px}
+ #reset{justify-self:end}.actions .btn{width:100%}
+ #theme{grid-column:1;grid-row:1}#compare{grid-row:1;grid-column:2}#reset{grid-column:1;grid-row:2}
+ #copyJSON{grid-column:2;grid-row:2}#export{grid-column:3;grid-row:2}
+ .searchbar{display:grid;grid-template-columns:1fr auto;gap:9px}
+ .searchlabel{grid-area:1/1}#batchOpen{grid-area:1/2;height:31px;font-size:12px}
+ #query{grid-area:2/1;width:100%;min-width:0}
+ .topk{grid-area:2/2;font-size:12px;gap:5px}#k{width:58px}
+}
+@media(max-width:365px){
+ .source .hd,.preview .hd{padding-inline:8px;gap:3px}
+ .source .hd>.row,.preview .seg button{gap:2px}
+ .source .mini{font-size:12px;padding-inline:2px}
+ .preview .seg button{padding-inline:4px}
+ .planName,.planName button,#copyAB{font-size:12px}
+ .planName{gap:4px}
+ .batchActions{gap:6px}#batchRun{padding-inline:8px}
+ .planStats dd{font-size:15px}
+}
+.pager{flex-wrap:wrap;font-size:12px}.pager button{color:var(--brand)}
+#cleanToggle[aria-expanded=true],.badge.patched{background:var(--fresh);color:var(--good)}
+#cleanTools{background:var(--well);padding:14px 18px;border-bottom:1px solid var(--line)}
+.cleanRow{gap:13px;flex-wrap:wrap;font-size:13px}
+.cleanRow+.cleanRow{margin-top:12px}
+.cleanRow input[type=checkbox]{accent-color:var(--brand)}
+#cleanPattern{flex:1;min-width:min(210px,100%)}
+#cleanPreview{width:100%;font-size:13px;margin-top:10px;resize:vertical}
+@media(max-width:1150px){.source .hint{display:none}}
+@media(max-width:865px){.source .hd{flex-wrap:wrap}.source .hd>.row{flex-wrap:wrap;gap:4px}.source .mini{font-size:12px}}
+@media(max-width:445px){.source .hd>.row{justify-content:space-between;width:100%}#cleanTools{padding:12px}.cleanRow{gap:6px}}
+/* Reading, paired scrolling and shortcut cues */
+*{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.dark .overlap,.dark .legend .overlap{background-image:repeating-linear-gradient(130deg,transparent 0 4px,#c8c4ff50 4px 6px);border-bottom-color:#b6aeff}
+.dark .legend i{background-color:var(--well)}
+.dark .metric .tile{background:color-mix(in srgb,var(--fg) 20%,var(--panel));color:color-mix(in srgb,var(--fg) 52%,white)}
+.sync{white-space:nowrap;cursor:pointer;margin-left:auto;margin-right:6px}
+.sync input{accent-color:var(--brand);height:15px;width:15px;cursor:pointer}
+.dual .output{height:clamp(360px,63vh,820px);overflow:auto;overflow-anchor:none;scrollbar-gutter:stable}
+.dual .output .chunk{align-self:start}
+#keys{position:fixed;bottom:12px;right:10px;z-index:6}
+#keys summary{list-style:none;cursor:pointer;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:8px;width:34px;height:30px;display:grid;place-items:center;box-shadow:var(--shadow)}
+#keys summary:hover{color:var(--brand)}
+#keys>div{font-size:12px;position:absolute;bottom:38px;right:0;padding:14px 16px;background:var(--panel);border:1px solid var(--line);box-shadow:0 5px 24px #10183020;border-radius:10px;white-space:nowrap}
+#keys p{margin-top:9px}
+kbd{display:inline-block;min-width:98px;color:var(--brand);font-weight:600}
+@media(max-width:1090px){header>.wrap,.preview .hd{flex-wrap:wrap}header>.wrap{padding-block:10px}.actions{flex-wrap:wrap}}
+@media(max-width:615px){#markdownExport{grid-area:1/3}.actions .btn{padding-inline:5px;gap:4px}.preview .hd{row-gap:10px}.sync{order:3;margin:0}.actions .btn svg{width:14px}}
+@media(max-width:385px){.actions .btn svg{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.budgetControl{justify-content:space-between;margin-top:14px}
+.budgetControl .switch{gap:9px;font-size:13px}
+#tokenBudget:disabled{opacity:.58;background:var(--well)}
+#budgetHelp{margin-top:8px;line-height:1.65}
+.usageLine{display:flex;flex-wrap:wrap;gap:5px 16px;align-items:center;font-size:12px;line-height:1.65;font-variant-numeric:tabular-nums}
+.usageLine b{color:var(--body);font-weight:600;margin-left:2px}
+.usageLine span{white-space:nowrap}
+.usageLine:not(:last-child){margin-bottom:6px}
+.budgetAlert,.badge.over{color:var(--red);border-radius:5px;background:var(--danger);padding:2px 7px;font-weight:600}
+.budgetAlert:hover{box-shadow:0 0 0 1px var(--red)}
+#evidenceHint{margin-top:4px}
+#evidenceExample{color:var(--brand)}
+.evidenceStats{display:flex;gap:6px 12px;align-items:center;justify-content:space-evenly;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:10px;padding-top:9px;color:var(--muted);font-size:12px}
+.evidenceStats strong{font-size:14px;display:inline-block;margin-left:4px;font-variant-numeric:tabular-nums}
+.evidenceStats strong:not(.better){color:var(--ink)}
+.evidenceText{color:var(--muted);font-weight:400;font-size:12px;margin-top:6px}
+.verdict{display:block;padding:3px 7px;margin-top:6px;border-radius:6px;width:fit-content;font-weight:600;font-size:12px}
+.verdict.better{background:var(--fresh)}.verdict.moderate{background:var(--caution)}.verdict.severe{background:var(--danger)}
+button.verdict:hover{box-shadow:0 0 0 1px currentColor}
+@media(max-width:500px){#batchDialog .modalBody>.flex{flex-wrap:wrap}.evidenceStats strong{display:block;margin-left:0}.evidenceStats{gap:4px}}
+.rankNav{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:12px}
+.rankNav b{color:var(--body);font-weight:500;white-space:nowrap}
+.rankNav>div{display:flex;gap:6px;min-width:0;overflow-x:auto;padding:3px}
+.rankNav button{border-radius:6px;white-space:nowrap;border:1px solid var(--line);font-weight:600;background:var(--well);color:var(--body);padding:4px 8px;font-variant-numeric:tabular-nums}
+.rankNav button span{color:var(--muted);font-weight:400;margin-left:4px}
+.rankNav button:hover,.rankNav button[aria-pressed=true]{border-color:var(--brand);color:var(--brand);background:var(--tint)}
+.corpusBar{padding:8px 18px;display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--well) 55%,var(--panel))}
+.libraryNav{flex:1;min-width:0;gap:6px}
+#docSelect{width:min(250px,50%);height:31px;padding:3px 8px;font-size:13px;border-radius:7px;text-overflow:ellipsis}
+#docCount{white-space:nowrap;margin-right:3px}
+#jsonl,#appendDocs{color:var(--brand);white-space:nowrap}
+#removeDoc:hover{color:var(--red);background:var(--danger)}
+.sourceJump,.hitOrigin,.docBreak{color:var(--muted);font-size:12px;line-height:1.6;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.sourceJump{max-width:100%;display:block;color:var(--brand);border-radius:5px;padding:3px 4px;margin:4px 0}
+.sourceJump svg,.docBreak svg{width:15px;height:15px;margin-right:5px}
+.hitOrigin{margin-top:6px;font-weight:500}
+.docBreak{display:block;padding:5px 8px;margin:15px 0 7px;background:var(--well);width:100%;font-weight:600;border-radius:6px}
+.docBreak:first-child{margin-top:0}
+@media(max-width:1050px){.corpusBar{padding:8px 12px;flex-wrap:wrap}.libraryNav{flex-wrap:wrap;flex:1 1 340px}#docSelect{min-width:90px;flex:1}}
+@media(max-width:550px){.corpusBar{gap:4px}.libraryNav{gap:3px}#docSelect{max-width:100%}#jsonl{margin-left:auto}}
+.dedupe{font-size:13px;color:var(--body);white-space:nowrap;cursor:pointer;gap:5px}
+.dedupe input{accent-color:var(--brand);width:15px;height:15px;cursor:pointer}
+.dedupeNote{margin-top:10px}
+@media(max-width:1200px){.searchbar{gap:9px}#query{width:0;flex:1}}
+@media(max-width:650px){.libraryNav{flex-basis:100%}}
+@media(max-width:615px){
+ .searchbar{grid-template-columns:minmax(0,1fr) auto auto}
+ .searchlabel{grid-area:1/1}.searchbar .dedupe{grid-area:1/2}
+ #batchOpen{grid-area:1/3}#query{grid-area:2/1/3/3;width:100%}.topk{grid-area:2/3}
+}
+@media(max-width:410px){.searchlabel .tag{display:none}.searchbar{gap:6px}.dedupe{font-size:12px}.searchlabel{font-size:13px}#batchOpen{padding-inline:7px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap flex items-center justify-between">
+    <div class="row gap-3"><div class="logo" data-icon="logo"></div><h1>Chunking 实时透视镜</h1><span class="row live" id="live">实时更新</span></div>
+    <div class="actions flex items-center gap-2">
+      <button class="icon" id="theme" aria-label="切换暗黑模式" title="切换暗黑模式" data-icon="moon"></button>
+      <div class="sep"></div>
+      <button id="compare" class="btn" data-icon="columns" aria-pressed="false">A/B 对比模式</button>
+      <button id="reset" class="mini row" data-icon="reset">重置默认</button>
+      <button id="copyJSON" class="btn" data-icon="copy">复制 JSON</button>
+      <button id="markdownExport" class="btn" title="导出切分评测报告（Markdown）" data-icon="file">导出报告</button>
+      <button id="export" class="btn primary" data-icon="download">导出 JSON</button>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <dl class="panel" id="metrics" aria-live="polite"></dl>
+  <div class="workspace">
+    <aside class="panel">
+      <div class="hd"><h2 data-icon="sliders">切分设置</h2><button id="fold" class="icon" title="折叠设置" aria-label="折叠设置" aria-expanded="true" data-icon="fold"></button></div>
+      <div class="controls">
+        <div class="seg" id="editPlan" hidden aria-label="左侧设置的编辑对象">
+          <button data-key="A">编辑方案 A</button><button data-key="B">编辑方案 B</button>
+        </div>
+        <section class="group presetBox">
+          <div class="flex items-center justify-between">
+            <label class="label" for="preset">参数预设</label>
+            <button id="savePreset" class="mini row" data-icon="save">保存当前为预设</button>
+          </div>
+          <div class="row">
+            <select id="preset" class="grow" aria-label="参数预设"></select>
+            <button id="deletePreset" class="icon" data-icon="trash" aria-label="删除自定义预设" title="删除自定义预设" hidden></button>
+          </div>
+        </section>
+        <section class="group">
+          <h3>切分模式</h3>
+          <div class="seg" id="modes"><button>Recursive</button><button>Markdown</button><button>Regex</button></div>
+          <div id="recursiveOpts">
+            <div class="flex items-center justify-between sub">分隔符优先级<button id="editSep" class="icon" title="编辑分隔符" aria-label="编辑分隔符" data-icon="edit"></button></div>
+            <div class="chips" id="chips"></div>
+            <div id="sepEditor" hidden>
+              <textarea id="seps" class="mono" rows="3" aria-label="分隔符 JSON 数组" spellcheck="false"></textarea>
+              <p class="small muted">按优先级填写 JSON 字符串数组，\n 表示换行，"" 表示按字符切分。</p>
+            </div>
+          </div>
+          <div id="mdOpts" hidden><p class="sub">优先按一至三级标题切分，保留完整代码块和表格。超长结构可以超过块大小，必要时缩短重叠区。</p>
+            <label class="switch row justify-between" style="margin-top:10px">大表格分片自动补表头<input id="repeatHeader" type="checkbox" role="switch"></label>
+            <p class="small muted">开启后按整行切分超长表格，后续片段重复表头。单行过长时允许超过块大小。</p>
+          </div>
+          <div id="regexOpts" hidden>
+            <div class="flex items-center justify-between sub"><label for="pattern">分隔规则</label><label class="row"><input type="checkbox" id="isRegex" checked>正则表达式</label></div>
+            <input id="pattern" class="mono" autocomplete="off" spellcheck="false">
+            <p class="small muted">在匹配内容之前切分，支持 \n 换行。</p>
+          </div>
+          <p id="err" role="alert" hidden></p>
+        </section>
+        <section class="group">
+          <div id="sliders"></div>
+          <div class="row budgetControl">
+            <label class="switch row" for="useBudget"><input type="checkbox" role="switch" id="useBudget">每块 Token 预算</label>
+            <input id="tokenBudget" type="number" min="8" max="131072" value="512" class="num" aria-label="每块 Token 预算值" disabled>
+          </div>
+          <p class="muted small" id="budgetHelp" hidden>按估算值切分，计入重叠与补入的表头。完整代码块和不可拆的表格超限时单独标记。</p>
+        </section>
+        <section class="group">
+          <label class="switch flex items-center justify-between">显示不可见字符<input type="checkbox" role="switch" id="invisible"></label>
+          <label class="switch flex items-center justify-between">显示 Chunk 角标<input type="checkbox" role="switch" id="badges" checked></label>
+          <label class="switch flex items-center justify-between">断句灾难体检<input type="checkbox" role="switch" id="lint" checked></label>
+        </section>
+        <section class="group" id="report">
+          <h3 class="row" data-icon="pulse">异常清单 <span class="count" id="issueCount">0</span></h3>
+          <div id="issues"></div>
+        </section>
+      </div>
+    </aside>
+    <main id="main">
+      <section class="panel source">
+        <div class="hd">
+          <h2 data-icon="file">原文输入</h2>
+          <div class="row">
+            <span class="small muted hint">支持多选 .txt / .md</span>
+            <button class="mini row" id="cleanToggle" aria-expanded="false" aria-controls="cleanTools" data-icon="spark">文本清洗</button>
+            <button class="mini row" id="import" title="用所选文件替换当前文档集，可多选" data-icon="upload">导入文件</button><input type="file" hidden id="file" multiple accept=".txt,.md">
+            <input type="file" hidden id="addFiles" multiple accept=".txt,.md">
+            <div class="sep"></div>
+            <button class="mini row" id="example" data-icon="book">加载示例</button>
+            <button class="icon" id="clear" aria-label="清空当前文档" title="清空当前文档" data-icon="trash"></button>
+          </div>
+        </div>
+        <div class="corpusBar">
+          <div class="row libraryNav">
+            <span id="docCount" class="small muted"></span>
+            <select id="docSelect" aria-label="当前编辑的文档"></select>
+            <button class="icon" id="findDoc" data-icon="scan" aria-label="在切块预览中定位当前文档" title="定位当前文档的第一个切块"></button>
+            <button id="appendDocs" class="mini row" title="追加文档到当前文档集">＋ 追加</button>
+            <button id="removeDoc" class="mini row" title="从文档集移除当前文档" hidden>移除</button>
+          </div>
+          <button class="mini row" id="jsonl" title="为当前方案导出所有文档的入库记录，每行一个块" data-icon="download"><span id="jsonlTitle">导出 JSONL</span></button>
+        </div>
+        <div id="cleanTools" hidden>
+          <div class="row cleanRow">
+            <label class="row"><input type="checkbox" id="joinLines" checked>合并 PDF / OCR 断行</label>
+            <label class="row"><input type="checkbox" id="trimSpaces" checked>压缩连续空格</label>
+            <label class="row"><input type="checkbox" id="removeLines">正则删除整行</label>
+            <input id="cleanPattern" hidden class="mono" aria-label="删除行的正则表达式" value="^\s*第\s*\d+\s*页\s*$" placeholder="页眉、页脚或水印行正则">
+          </div>
+          <div class="row cleanRow">
+            <button class="btn" id="previewClean" data-icon="scan">清洗预览</button>
+            <button class="btn primary" id="applyClean" disabled>应用清洗</button>
+            <button class="mini row" id="undoClean" disabled data-icon="reset">撤销还原</button>
+            <span id="cleanStatus" role="status"></span>
+          </div>
+          <textarea id="cleanPreview" hidden readonly rows="5" aria-label="清洗预览结果"></textarea>
+        </div>
+        <textarea id="source" aria-label="原文输入" placeholder="粘贴原文，或将 .txt / .md 文件拖到这里…" spellcheck="false"></textarea>
+      </section>
+      <section class="panel searchbar">
+        <label for="query" class="searchlabel" data-icon="search">模拟检索 <span class="tag">BM25</span></label>
+        <input class="grow min-w-0" type="search" id="query" autocomplete="off" placeholder="输入测试问题，查看命中的 Chunk…">
+        <label class="topk row">Top-K <select id="k" aria-label="Top-K"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>10</option><option>20</option></select></label>
+        <label class="row dedupe" title="跳过相同正文、同文件中重叠达到较短块 60% 的候选，按得分向后补足"><input type="checkbox" id="dedupe">结果去重</label>
+        <button class="btn" id="batchOpen" data-icon="checklist">批量测试</button>
+      </section>
+      <section class="panel preview">
+        <div class="hd">
+          <div class="flex items-center gap-3">
+            <h2 data-icon="scan"><span id="previewTitle">切块预览</span></h2>
+            <div class="row legend"><div class="sep"></div><span class="row"><i class="overlap"></i>重叠区</span><span class="row"><span class="moderate" data-icon="warning"></span>截断异常</span></div>
+          </div>
+          <label class="row sync muted small" id="syncLabel" hidden title="按原文位置同步两栏，必要时自动翻页"><input id="syncScroll" type="checkbox" role="switch" checked>同步滚动</label>
+          <div class="seg" id="views"><button data-icon="layers" aria-pressed="true">透视视图</button><button data-icon="grid" aria-pressed="false">卡片视图</button></div>
+        </div>
+        <div id="panes">
+          <section class="pane" id="paneA" aria-label="方案 A">
+            <div class="planControls" id="tools" hidden></div>
+            <div id="track" class="track" aria-label="切块分布与定位"></div>
+            <div id="resultInfo" class="resultInfo" hidden aria-live="polite"></div>
+            <div id="output" class="output flow"></div>
+          </section>
+          <section class="pane" id="paneB" aria-label="方案 B" hidden>
+            <div class="planControls" id="toolsB"></div>
+            <div id="trackB" class="track" aria-label="方案 B 切块分布与定位"></div>
+            <div id="resultInfoB" class="resultInfo" hidden aria-live="polite"></div>
+            <div id="outputB" class="output flow"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<details id="keys">
+  <summary title="快捷键" aria-label="快捷键" data-icon="keyboard"></summary>
+  <div><strong>快捷键</strong><p><kbd>Ctrl / ⌘ K</kbd>聚焦检索</p><p><kbd>Alt A / Alt B</kbd>切换对比</p><p><kbd>Enter / ⇧ Enter</kbd>检索框内切换命中</p><p><kbd>Esc</kbd>关闭弹窗或清除检索</p></div>
+</details>
+<dialog id="presetDialog" aria-labelledby="presetTitle">
+  <form id="presetForm">
+    <div class="hd"><h2 data-icon="save" id="presetTitle">保存当前为预设</h2><button class="icon" type="button" data-close data-icon="close" aria-label="关闭"></button></div>
+    <div class="modalBody">
+      <p id="presetInfo" class="muted sub"></p>
+      <label class="label" for="presetName">预设名称</label>
+      <input id="presetName" autocomplete="off" placeholder="例如，技术文档长段落" required maxlength="60">
+      <p id="presetError" role="alert" class="severe sub"></p>
+      <div class="row modalActions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">保存预设</button></div>
+    </div>
+  </form>
+</dialog>
+<dialog id="batchDialog" aria-labelledby="batchTitle">
+  <div class="hd">
+    <div class="row"><h2 id="batchTitle" data-icon="checklist">批量命中测试</h2><span class="tag">BM25 · Top-3</span></div>
+    <button class="icon" data-close data-icon="close" aria-label="关闭评测"></button>
+  </div>
+  <div class="modalBody">
+    <div class="flex justify-between items-center">
+      <label class="label" for="questions">测试问题 <span class="muted small">每行一题</span></label>
+      <div class="row"><button id="sampleQuestions" class="mini row" data-icon="book">示例问题</button>
+        <button id="evidenceExample" class="mini row" data-icon="checklist">带证据示例</button></div>
+    </div>
+    <p class="small muted" id="evidenceHint">可选填「问题 || 预期原文片段」，也可从表格粘贴两列。只有问题参与检索。</p>
+    <textarea aria-describedby="evidenceHint" id="questions" rows="4" placeholder="粘贴测试问题，空行会自动跳过"></textarea>
+    <div class="row batchActions">
+      <label class="row sub" for="lowScore">低分阈值 <input id="lowScore" type="number" value="1" class="num" min="0" step="any"></label>
+      <label class="row dedupe"><input type="checkbox" id="batchDedupe">结果去重</label>
+      <span id="questionCount" class="muted small"></span>
+      <button class="btn primary" id="batchRun" data-icon="play">开始评测</button>
+    </div>
+    <p class="muted small dedupeNote" id="dedupeNote" hidden>与单题检索同步。相同正文只保留最高分，且同一文档内重叠达到较短块的 60% 时跳过低分块，继续向后补足。</p>
+    <div id="batchResult" aria-live="polite"></div>
+  </div>
+</dialog>
+<div id="tip" role="tooltip" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+// ── Tokenizer · 以 Unicode 码点计数，偏移采用左闭右开区间 ──
+const Tokenizer = {
+  estimate(text) {
+    let total=0;
+    const runs=/[A-Za-z0-9]+|[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}]+|[^\s]/gu;
+    for(const [part] of text.matchAll(runs)) {
+      if (/^[a-z0-9]/i.test(part)) total+=Math.ceil(part.length/4);
+      else if (/^[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}]/u.test(part))
+        total+=1.5*(/[\uD800-\uDBFF]/.test(part)?Array.from(part).length:part.length);
+      else total++;
+    }
+    return Math.ceil(total);
+  },
+  // 用半个 token 为单位建前缀和。切在英文串内部时，首段需要重新按四字符分组。
+  costIndex(chars) {
+    const n=chars.length, prefix=new Uint32Array(n+1), wordEnd=new Uint32Array(n);
+    const ascii=/[A-Za-z0-9]/, east=/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}]/u;
+    for(let i=0;i<n;) {
+      if(ascii.test(chars[i])) {
+        const start=i;
+        while(i<n && ascii.test(chars[i])) {
+          prefix[i+1]=prefix[i]+((i-start)%4===0?2:0);
+          i++;
+        }
+        wordEnd.fill(i,start,i);
+      } else {
+        prefix[i+1]=prefix[i]+(/\s/u.test(chars[i])?0:east.test(chars[i])?3:2);
+        i++;
+      }
+    }
+    return (s,e)=>{
+      const k=wordEnd[s]?Math.min(wordEnd[s],e):s;
+      return 2*Math.ceil((k-s)/4)+prefix[e]-prefix[k];
+    };
+  },
+  terms(text) {
+    const terms = [];
+    for (const [run] of text.toLowerCase().matchAll(/\p{Script=Han}+|[a-z0-9]+/gu)) {
+      if (/^[a-z0-9]/.test(run)) terms.push(run);
+      else {
+        const letters = Array.from(run);
+        letters.forEach((c,i) => {
+          terms.push(c);
+          if (i) terms.push(letters[i-1] + c);
+        });
+      }
+    }
+    return terms;
+  }
+};
+
+// ── SplitterEngine · 索引候选断点，按分隔符层级递归回退 ──
+const DEFAULT_SEPS = ['\n\n','\n','。','！','？','.',' ',''];
+const clamp = (v,min,max) => Math.min(max,Math.max(min,v));
+function upperBound(arr,key) {
+  let l=0, r=arr.length;
+  while(l<r) {
+    const mid=(l+r)>>>1;
+    if(arr[mid]<=key) l=mid+1; else r=mid;
+  }
+  return l;
+}
+function indexText(text) {
+  const chars=Array.from(text);
+  let offsets=null,units=null;
+  if(chars.length!==text.length) {
+    offsets=new Uint32Array(text.length+1);
+    units=new Uint32Array(chars.length+1);
+    let n=0;
+    chars.forEach((c,i)=>{units[i]=n; offsets[n]=i; if(c.length===2) offsets[n+1]=i; n+=c.length; });
+    offsets[n]=chars.length;
+    units[chars.length]=n;
+  }
+  return {chars, pos:i=>offsets?offsets[i]:i, slice:(s,e)=>units?text.slice(units[s],units[e]):text.slice(s,e)};
+}
+function markdownIndex(text,pos) {
+  const lines=[];
+  for(const m of text.matchAll(/[^\n]*\n|[^\n]+$/g)) {
+    lines.push({s:pos(m.index),e:pos(m.index+m[0].length),value:m[0].trim()});
+  }
+  const blocks=[], headings=[],sectionStarts=[],paths=[],parents=[];
+  const row=s=>!!s && s.includes('|');
+  const rule=s=>row(s) && s.replace(/^\||\|$/g,'').split('|').every(cell=>/^:?-{1,}:?$/.test(cell.trim()));
+  for(let i=0;i<lines.length;i++) {
+    const {s,value}=lines[i];
+    const fence=value.match(/^(?:`{3,}|~{3,})/)?.[0];
+    if(fence) {
+      let j=i+1;
+      while(j<lines.length) {
+        const close=lines[j].value;
+        if(close.startsWith(fence) && /^(?:`+|~+)$/.test(close)) break;
+        j++;
+      }
+      i=Math.min(j,lines.length-1);
+      blocks.push({s,e:lines[i].e,type:'code'});
+    } else if(row(value) && rule(lines[i+1]?.value)) {
+      const headerEnd=lines[++i].e, rowEnds=[];
+      while(row(lines[i+1]?.value) && !/^(?:`{3,}|~{3,})/.test(lines[i+1].value)) rowEnds.push(lines[++i].e);
+      blocks.push({s,e:lines[i].e,type:'table',headerEnd,rowEnds});
+    } else {
+      const title=/^(#{1,6})(?:\s+|$)(.*)$/.exec(value);
+      if(!title) continue;
+      const depth=title[1].length;
+      if(depth<=3) headings.push(s);
+      parents.length=depth-1;
+      parents.push(title[2].replace(/\s+#+$/,'').trim());
+      sectionStarts.push(s);
+      paths.push(parents.filter(Boolean));
+    }
+  }
+  const starts=blocks.map(b=>b.s);
+  const inside=i=>{
+    const b=blocks[upperBound(starts,i)-1];
+    return b && b.s<i && i<b.e ? b : null;
+  };
+  const lineStarts=lines.map(line=>line.s);
+  const lineAt=offset=>Math.max(1,upperBound(lineStarts,offset));
+  const pathAt=offset=>paths[upperBound(sectionStarts,offset)-1]||[];
+  return {blocks,headings,inside,lineAt,pathAt};
+}
+function regexBreaks(text,pattern,isRegex) {
+  if(Array.isArray(text)) return text.map(doc=>regexBreaks(doc,pattern,isRegex));
+  if(typeof pattern!=='string' || !pattern) return {error:'请输入正则表达式或分隔字符串。'};
+  try {
+    const points=[];
+    if(isRegex) {
+      // matchAll advances by a full Unicode code point after zero-width hits.
+      const re=new RegExp(pattern,'gmu');
+      for(const m of text.matchAll(re)) points.push(m.index);
+    } else {
+      const literal=pattern.replace(/\\n/g,'\n').replace(/\\t/g,'\t');
+      for(let n=0;(n=text.indexOf(literal,n))!==-1;n+=literal.length) points.push(n);
+    }
+    return {points};
+  } catch {
+    return {error:'正则表达式暂时无法解析，请检查括号、转义和量词。'};
+  }
+}
+const SplitterEngine = {
+  normalize(options={}) {
+    const num=(x,d)=>Number.isFinite(+x)?Math.trunc(+x):d;
+    const size=clamp(num(options.size,300),50,2000);
+    const tokenBudget=clamp(num(options.tokenBudget,0),0,131072);
+    return {...options,size,tokenBudget:tokenBudget?Math.max(8,tokenBudget):0,overlap:clamp(num(options.overlap,50),0,Math.min(500,size-10)),
+      threshold:clamp(num(options.threshold,50),0,2000)};
+  },
+  split(text,options={}) {
+    const o=this.normalize(options), md=o.mode==='Markdown';
+    const {chars,pos,slice}=indexText(text), length=chars.length;
+    const structure=markdownIndex(text,pos);
+    const cap=o.tokenBudget*2, cost=cap?Tokenizer.costIndex(chars):null;
+    function fitEnd(start,end) {
+      if(!cap || cost(start,end)<=cap) return end;
+      let lo=start,hi=end;
+      while(lo+1<hi) {
+        const m=(lo+hi)>>>1;
+        if(cost(start,m)<=cap) lo=m; else hi=m;
+      }
+      return lo;
+    }
+    // 当重叠挤占预算，优先保留新内容，再向前补回可容纳的上下文。
+    function fitStart(start,covered,end) {
+      if(!cap || start===covered || cost(start,end)<=cap) return start;
+      let lo=start,hi=covered;
+      while(lo+1<hi) {
+        const m=(lo+hi)>>>1;
+        if(cost(m,end)<=cap) hi=m; else lo=m;
+      }
+      return md?structure.inside(hi)?.e??hi:hi;
+    }
+    let seps=DEFAULT_SEPS, cuts=[];
+    if(o.mode==='Regex') {
+      const result=o.regexResult || regexBreaks(text,o.pattern,o.isRegex!==false);
+      if(result.error) return {chunks:[],error:result.error};
+      cuts=result.points.map(pos);
+    } else if(md) cuts=structure.headings;
+    else if(o.separators!==undefined) {
+      try {
+        seps=typeof o.separators==='string'?JSON.parse(o.separators):o.separators;
+        if(!Array.isArray(seps) || !seps.length || !seps.every(s=>typeof s==='string')) throw Error();
+      } catch { return {chunks:[],error:'请使用非空的 JSON 字符串数组，如 ["\\n", "。", ""]。'}; }
+    }
+    const levels=[];
+    for(const sep of new Set(seps)) {
+      if(!sep) break;
+      const points=[];
+      for(let i=0;(i=text.indexOf(sep,i))!==-1;i+=sep.length) {
+        const point=pos(i+sep.length);
+        if(!md || !structure.inside(point)) points.push(point);
+      }
+      if(points.length) levels.push(points);
+    }
+    // Try separators by priority, with no recursion depth tied to the user list.
+    function recursiveEnd(min,limit) {
+      for(const points of levels) {
+        const p=points[upperBound(points,limit)-1];
+        if(p>min) return p;
+      }
+      return limit;
+    }
+    const chunks=[];
+    function emit(start,end,extra={}) {
+      const value=(extra.headerPrefix||'')+slice(start,end);
+      const chars=end-start+(extra.headerLength||0);
+      const tokens=Tokenizer.estimate(value);
+      chunks.push({id:chunks.length+1,start,end,chars,tokens,overBudget:!!cap && tokens>o.tokenBudget,
+        orphan:chars<o.threshold,text:value,...extra});
+    }
+    const tables=new Map();
+    if(md && o.repeatHeader) for(const block of structure.blocks) {
+      if(block.type==='table' && block.rowEnds.length && (block.e-block.s>o.size || (cap && cost(block.s,block.e)>cap))) tables.set(block.s,block);
+    }
+    let covered=0, start=0;
+    while(covered<length) {
+      const table=tables.get(covered);
+      if(table) {
+        const header=slice(table.s,table.headerEnd), headerLength=table.headerEnd-table.s;
+        const headerCost=cap?cost(table.s,table.headerEnd):0;
+        let row=0;
+        while(row<table.rowEnds.length) {
+          const repeat=row>0;
+          const budget=covered+o.size-(repeat?headerLength:0);
+          // Keep a whole row even when the header plus that row exceeds the soft limit.
+          let end=table.rowEnds[row++];
+          while(row<table.rowEnds.length && table.rowEnds[row]<=budget) {
+            if(cap && cost(covered,table.rowEnds[row])+(repeat?headerCost:0)>cap) break;
+            end=table.rowEnds[row++];
+          }
+          emit(covered,end,{tablePart:true,headerPrefix:repeat?header:'',headerLength:repeat?headerLength:0});
+          covered=end;
+        }
+        start=covered;
+        continue;
+      }
+      if(cap) start=fitStart(start,covered,Math.min(length,covered+Math.min(10,Math.floor(cap/3))));
+      const limit=fitEnd(start,Math.min(length,start+o.size));
+      let cutIndex=upperBound(cuts,covered);
+      let boundary=cuts[cutIndex];
+      if(md && boundary<=limit && !slice(covered,boundary).trim()) {
+        boundary=cuts[++cutIndex];
+      }
+      let end;
+      if(boundary<=limit) end=boundary;
+      else if(limit===length) end=length;
+      else {
+        const block=md && structure.inside(limit);
+        if(block) {
+          if(block.s>covered && (tables.has(block.s) || slice(covered,block.s).trim())) end=block.s;
+          else {
+            start=Math.min(covered,Math.max(start,block.e-o.size));
+            start=fitStart(start,covered,block.e);
+            const prior=structure.inside(start);
+            if(prior) start=prior.e;
+            end=block.e;
+          }
+        } else {
+          const reserve=cap?Math.min(o.overlap,Math.max(0,limit-start-10)):o.overlap;
+          end=recursiveEnd(Math.max(covered,start+reserve),limit);
+        }
+      }
+      // Every pass consumes new source text, even with zero-width regex matches.
+      end=clamp(end,covered+1,length);
+      emit(start,end);
+      covered=end;
+      start=Math.max(start+1,end-o.overlap);
+      const protectedStart=md && structure.inside(start);
+      if(protectedStart) start=protectedStart.e;
+    }
+    delete o.regexResult;
+    return {chunks,chars,structure,options:o,usage:tokenUsage(chunks),error:null};
+  }
+};
+
+function tokenUsage(chunks) {
+  const sizes=chunks.map(c=>c.tokens).sort((a,b)=>a-b);
+  return {total:sizes.reduce((sum,n)=>sum+n,0),peak:sizes.at(-1)||0,
+    p95:sizes[Math.ceil(sizes.length*.95)-1]||0,overIds:chunks.filter(c=>c.overBudget).map(c=>c.id)};
+}
+
+// ── TruncationLinter · 以原文中的真实边界定位问题 ──
+const TruncationLinter = {
+  inspect({chunks,structure,chars}) {
+    const issues=[];
+    chunks.forEach(c=>{
+      const add=(at,type,reason,severity='red')=>issues.push({id:c.id,at,type,reason,severity});
+      const left=structure.inside(c.start), right=structure.inside(c.end);
+      if((c.text.match(/```/g)||[]).length%2) {
+        add(right?.type==='code'?c.end:left?.type==='code'?c.start:c.end,'code','代码围栏为奇数，代码块可能被截断');
+      }
+      if(!c.tablePart && (right?.type==='table'||left?.type==='table')) {
+        add(right?.type==='table'?c.end:c.start,'table','Markdown 表格被拆散');
+      }
+      if(c.end<chars.length && !/(?:[\r\n]|[。！？.!?；;…]["'”’」』）》)\]]*)[ \t]*$/u.test(c.text)) {
+        add(c.end,'sentence','未在换行或句末标点处切分','orange');
+      }
+    });
+    return issues.sort((a,b)=>a.at-b.at);
+  }
+};
+
+// ── Corpus · 文档各自切分、体检，最后才把坐标映射到全库预览 ──
+function uniqueDocuments(existing,files) {
+  const names=new Set(existing.map(d=>d.name));
+  return files.map(file=>{
+    const base=file.name.trim()||'未命名.txt',dot=base.lastIndexOf('.');
+    const stem=dot>0?base.slice(0,dot):base,ext=dot>0?base.slice(dot):'';
+    let name=base,n=2;
+    while(names.has(name)) name=stem+' ('+(n++)+')'+ext;
+    names.add(name);
+    return {name,text:file.text.replace(/\r\n?/g,'\n'),undo:[]};
+  });
+}
+// 可复现的记录键包含文档名、文内范围与实际入库内容指纹，不依赖全库排序。
+function chunkKey(name,start,end,content) {
+  let a=2166136261,b=5381;
+  for(let i=0;i<content.length;i++) {
+    const unit=content.charCodeAt(i);
+    a=Math.imul(a^unit,16777619);
+    b=Math.imul(b,33)^unit;
+  }
+  const hex=n=>(n>>>0).toString(16).padStart(8,'0');
+  return name+'#'+start+'-'+end+'-'+hex(a)+hex(b);
+}
+function splitCorpus(docs,settings,lintOn=true,regexResults) {
+  const chunks=[],chars=[],issues=[],documents=[];
+  let tokens=0;
+  for(const [documentIndex,doc] of docs.entries()) {
+    const result=SplitterEngine.split(doc.text,{...settings,regexResult:regexResults?.[documentIndex]});
+    if(result.error) return {chunks:[],error:result.error};
+    const base=chars.length,first=chunks.length;
+    const {structure}=result;
+    for(const ch of result.chars) chars.push(ch);
+    tokens+=Tokenizer.estimate(doc.text);
+    if(lintOn) for(const w of TruncationLinter.inspect(result)) {
+      issues.push({...w,index:issues.length,source:doc.name,localAt:w.at,at:base+w.at,id:first+w.id});
+    }
+    let novel=0;
+    for(const c of result.chunks) {
+      // 新增内容所属章节优先于携带的上一个章节的重叠尾部。
+      while(novel<c.end-1 && /\s/u.test(result.chars[novel])) novel++;
+      chunks.push({...c,id:first+c.id,start:base+c.start,end:base+c.end,
+        source:doc.name,documentIndex,localId:c.id,localStart:c.start,localEnd:c.end,
+        startLine:structure.lineAt(c.start),endLine:structure.lineAt(c.end-1),
+        sectionPath:structure.pathAt(novel),chunkKey:chunkKey(doc.name,c.start,c.end,c.text)});
+      novel=c.end;
+    }
+    documents.push({name:doc.name,start:base,end:chars.length,count:result.chunks.length,
+      firstId:result.chunks.length?first+1:null});
+  }
+  return {chunks,chars,issues,tokens,documents,options:SplitterEngine.normalize(settings),usage:tokenUsage(chunks),error:null};
+}
+function docLabel(c) {
+  const lines=c.startLine===c.endLine?'L'+c.startLine:'L'+c.startLine+'–'+c.endLine;
+  return [c.source,lines,...c.sectionPath].join(' › ');
+}
+function selectionRange(text,c) {
+  const points=Array.from(text);
+  const start=points.slice(0,c.localStart).join('').length;
+  return [start,start+points.slice(c.localStart,c.localEnd).join('').length];
+}
+
+// ── BM25Search · 中文单字与双字，英文及数字按词 ──
+function samePassage(a,b) {
+  if(a.documentIndex!==b.documentIndex || a.source!==b.source) return false;
+  const shared=Math.min(a.end,b.end)-Math.max(a.start,b.start);
+  const shorter=Math.min(a.end-a.start,b.end-b.start);
+  return shorter>0 && shared*5>=shorter*3;
+}
+const BM25Search = {
+  // A document-frequency index is shared by all questions on a given chunk array.
+  cache:new WeakMap(),
+  index(chunks) {
+    if(this.cache.has(chunks)) return this.cache.get(chunks);
+    const postings=new Map(), lengths=[];
+    let total=0;
+    chunks.forEach((c,i)=>{
+      const words=Tokenizer.terms(c.text);
+      total+=words.length;
+      lengths.push(words.length);
+      for(const word of words) {
+        if(!postings.has(word)) postings.set(word,new Map());
+        const counts=postings.get(word);
+        counts.set(i,(counts.get(i)||0)+1);
+      }
+    });
+    const index={postings,lengths,avg:total/chunks.length||1};
+    this.cache.set(chunks,index);
+    return index;
+  },
+  rank(chunks,query,k=3,dedupe=false) {
+    return BM25Search.search(chunks,query,k,dedupe).hits;
+  },
+  search(chunks,query,k=3,dedupe=false) {
+    const terms=new Set(Tokenizer.terms(query));
+    if(!terms.size || !chunks.length || k<=0) return {hits:[],skipped:0};
+    const {postings,lengths,avg}=BM25Search.index(chunks);
+    const scores=new Map(), N=chunks.length, b=.75, k1=1.5;
+    for(const term of terms) {
+      const docs=postings.get(term);
+      if(!docs) continue;
+      const idf=Math.log(1+(N-docs.size+.5)/(docs.size+.5));
+      for(const [i,f] of docs) {
+        const add=idf*f*(k1+1)/(f+k1*(1-b+b*lengths[i]/avg));
+        scores.set(i,(scores.get(i)||0)+add);
+      }
+    }
+    const ranked=Array.from(scores,([i,score])=>({i,score}))
+      .sort((a,b)=>b.score-a.score || chunks[a.i].id-chunks[b.i].id);
+    const hits=[],selected=[],seen=new Set();
+    let skipped=0;
+    for(const [pos,{i,score}] of ranked.entries()) {
+      const chunk=chunks[i];
+      if(dedupe) {
+        // 仅折叠换行差异和首尾空白，保留大小写与有意义的缩进。
+        const key=chunk.text.replace(/\r\n?/g,'\n').trim();
+        if(seen.has(key) || selected.some(other=>samePassage(chunk,other))) {
+          skipped++;
+          continue;
+        }
+        seen.add(key);
+        selected.push(chunk);
+      }
+      const hit={id:chunk.id,score,rank:hits.length+1};
+      if(dedupe) hit.rawRank=pos+1;
+      hits.push(hit);
+      if(hits.length>=k) break;
+    }
+    return {hits,skipped};
+  }
+};
+
+const SAMPLE_QUESTIONS=`为什么需要文本切分？
+Chunk Overlap 有什么作用？
+BM25 根据哪些因素计算相关性？`;
+// ── Evidence evaluation · 同一条证据按原文内容判定，不跨方案复用块编号 ──
+const EVIDENCE_EXAMPLE=`为什么需要文本切分？ || 让检索系统可以直接定位到相关段落
+Chunk Overlap 有什么作用？ || 让相邻块共享部分内容
+BM25 根据哪些因素计算相关性？ || 词频、逆文档频率和文档长度`;
+function chunkAtOffset(chunks,offset) {
+  let lo=0,hi=chunks.length;
+  while(lo<hi) {
+    const mid=(lo+hi)>>>1;
+    if(chunks[mid].start<=offset) lo=mid+1;
+    else hi=mid;
+  }
+  return lo && chunks[lo-1].end>offset?chunks[lo-1]:null;
+}
+function evidenceIndex(chunks,sourceChars) {
+  // 在无 DOM 的调用中也能从半开区间还原原文，去掉重复的重叠和补入表头。
+  if(!sourceChars) {
+    let end=0;
+    const parts=chunks.map(c=>{
+      if(!Number.isInteger(c.start)) return c.text;
+      const value=Array.from(c.text.slice(c.headerPrefix?.length||0)).slice(end-c.start).join('');
+      end=c.end;
+      return value;
+    });
+    sourceChars=Array.from(parts.join(''));
+  }
+  const fold=s=>s.replace(/\s+/gu,'').toLowerCase();
+  const positions=[],source=[];
+  for(let i=0;i<sourceChars.length;i++) {
+    const ch=sourceChars[i];
+    if(/\s/u.test(ch)) continue;
+    const lower=ch.toLowerCase();
+    source.push(ch);
+    for(let n=0;n<lower.length;n++) positions.push(i);
+  }
+  const text=source.join('').toLowerCase();
+  const docs=chunks.map(c=>fold(c.text));
+  const many=!!chunks.at(-1)?.documentIndex;
+  return (expected,hits)=>{
+    const needle=fold(expected);
+    let pos=text.indexOf(needle);
+    // 拼接视图中的文件交界不能成为证据。失败时仍需查找后续文档的合法命中。
+    if(needle && many) while(pos>=0) {
+      const from=chunkAtOffset(chunks,positions[pos]);
+      const to=chunkAtOffset(chunks,positions[pos+needle.length-1]);
+      if(from?.documentIndex===to?.documentIndex) break;
+      pos=text.indexOf(needle,pos+1);
+    }
+    if(!needle || pos<0) return {status:'absent',rank:0,id:null};
+    const match=hits.find(h=>docs[h.id-1]?.includes(needle));
+    if(match) return {status:'hit',rank:match.rank,id:match.id};
+    const index=docs.findIndex(doc=>doc.includes(needle));
+    if(index!==-1) return {status:'miss',rank:0,id:chunks[index].id};
+    return {status:'split',rank:0,id:chunkAtOffset(chunks,positions[pos])?.id??null};
+  };
+}
+function evidenceLabel(check) {
+  if(!check) return '未标注';
+  if(check.status==='hit') return '命中证据 · Top '+check.rank;
+  return {absent:'原文无此证据',miss:'证据未进 Top-3',split:'证据跨块'}[check.status];
+}
+const percent=value=>value==null?'—':(value*100).toFixed(1)+'%';
+const BatchEval = {
+  parse(input='') {
+    const rows=[];
+    for(const line of String(input??'').split(/\r\n?|\n/)) {
+      const sep=/\t+| +\|\| +/.exec(line);
+      const question=(sep?line.slice(0,sep.index):line).trim();
+      if(question) rows.push({question,expected:sep?line.slice(sep.index+sep[0].length).trim():''});
+    }
+    return rows;
+  },
+  questions(input='') {return BatchEval.parse(input).map(r=>r.question);},
+  run(chunks=[],input='',threshold=1,sourceChars,dedupe=false) {
+    const cases=BatchEval.parse(input);
+    const labeled=cases.filter(c=>c.expected).length;
+    const evaluate=labeled?evidenceIndex(chunks,sourceChars):null;
+    let total=0,zero=0,low=0,missing=0,found=0,reciprocal=0;
+    const rows=cases.map(({question,expected})=>{
+      const {hits,skipped}=BM25Search.search(chunks,question,3,dedupe);
+      const top=hits[0], score=top?.score??0;
+      total+=score;
+      if(!top) zero++;
+      else if(score<threshold) low++;
+      const check=expected?evaluate(expected,hits):null;
+      if(check?.status==='absent') missing++;
+      if(check?.rank) {found++;reciprocal+=1/check.rank;}
+      return {question,expected,check,hits,score,skipped};
+    });
+    const valid=labeled-missing;
+    const evidence={labeled,valid,missing,found,hitAt3:valid?found/valid:null,mrrAt3:valid?reciprocal/valid:null};
+    return {rows,threshold,zero,low,evidence,dedupe,skipped:rows.reduce((n,r)=>n+r.skipped,0),average:rows.length?total/rows.length:0};
+  },
+  snippet(text,question) {
+    const flat=text.replace(/\s+/g,' ').trim();
+    const tokens=Tokenizer.terms(question).sort((a,b)=>b.length-a.length);
+    const lower=flat.toLowerCase();
+    let pos=0;
+    for(const term of tokens) {
+      const index=lower.indexOf(term);
+      if(index!==-1) {pos=Array.from(flat.slice(0,index)).length;break;}
+    }
+    const chars=Array.from(flat), start=Math.max(0,pos-17);
+    return (start?'…':'')+chars.slice(start,start+78).join('')+(chars.length>start+78?'…':'');
+  }
+};
+
+// ── Renderer · 共享原文坐标，连续视图不重复输出重叠文本 ──
+const $=id=>document.getElementById(id);
+const paths={
+  keyboard:'M3 5h18q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V6q0-1 1-1ZM6 9h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M6 12h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M8 15h8',
+  spark:'m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4ZM19 2v6m-3-3h6',
+  columns:'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1ZM12 3v18',
+  save:'M4 3h13l4 4v13q0 1-1 1H4q-1 0-1-1V4q0-1 1-1ZM8 3v6h8V3M7 21v-8h10v8',
+  checklist:'M3 6l2 2 4-4M12 6h9M3 13l2 2 4-4M12 13h9M4 20h4m4 0h9',
+  close:'M6 6l12 12M18 6 6 18',
+  play:'M6 4v16l14-8Z',
+  logo:'M2 7 12 2l10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5',
+  layers:'M2 7 12 2l10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5',
+  moon:'M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  reset:'M3 4v6h6M3 10a9 9 0 1 1 2 8',
+  copy:'M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5V4q0-2-2-2H5Q3 2 3 4v9q0 2 2 2h0',
+  download:'M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4',
+  upload:'M12 16V3m-5 5 5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4',
+  type:'M4 7V4h16v3M12 4v16M8 20h8',
+  token:'M12 2 21 7v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10',
+  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  chart:'M4 20v-8M10 20V4M16 20V9M22 20v-6',
+  orphan:'M4 7V5a1 1 0 0 1 1-1h2m4 0h2m4 0h2q1 0 1 1v2M4 11v2m16-2v2M4 17v2q0 1 1 1h2m4 0h2m4 0h2q1 0 1-1v-2M10 10h4v4h-4Z',
+  warning:'M10.3 4.2a2 2 0 0 1 3.4 0l8 14A1.85 1.85 0 0 1 20 21H4a1.85 1.85 0 0 1-1.7-2.8ZM12 9v5m0 3v.2',
+  sliders:'M3 5h3m4 0h11M3 12h11m4 0h3M3 19h6m4 0h8M10 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M13 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  fold:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM9 3v18m7-12-3 3 3 3',
+  unfold:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM9 3v18m5-12 3 3-3 3',
+  edit:'m4 16-1 5 5-1L21 7l-4-4ZM14 6l4 4',
+  pulse:'M2 12h5l3-9 4 18 3-9h5',
+  file:'M14 2H6Q4 2 4 4v16q0 2 2 2h12q2 0 2-2V8ZM14 2v6h6M8 12h8M8 16h6',
+  book:'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+  search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
+  scan:'M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M3 12h18',
+  next:'m9 6 6 6-6 6'
+};
+const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name==='logo'?2.15:1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+const escapeHTML=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const color=id=>'c'+((id-1)%4);
+const severity=w=>w.severity==='red'?'severe':'moderate';
+const warningText=w=>`Chunk #${w.id} · ${w.reason}（${w.source||'原文'} · 偏移 ${w.localAt??w.at}）`;
+function visibleText(s) {
+  return escapeHTML($('invisible').checked?s.replace(/ /g,'·').replace(/\n/g,'↵\n'):s);
+}
+function paneId(plan,id) { return id+(plan.key==='B'?'B':''); }
+function paneNode(plan,id) { return $(paneId(plan,id)); }
+function warning(w,plan) {
+  return `<span class="warn ${severity(w)}" data-at="${w.at}" tabindex="0" id="warning-${w.index}${plan.key==='B'?'B':''}" data-lo="${w.id}" data-tip="${escapeHTML(warningText(w))}" aria-label="${escapeHTML(warningText(w))}">${icon('warning')}</span>`;
+}
+function extraBadges(c) {
+  const head=c.headerPrefix?'<span class="badge patched" title="补入表头与分隔行，偏移仍为原文范围">已自动补表头</span>':'';
+  return head+(c.overBudget?`<span class="badge over" title="为保护结构保留整个片段，建议调整预算或拆分原始结构">超预算 · ~${c.tokens} tok</span>`:'');
+}
+function usageLine(data) {
+  if(!data.chunks.length) return '';
+  const {total,peak,p95,overIds}=data.usage, budget=data.options.tokenBudget;
+  const alert=overIds.length?`<button class="budgetAlert" data-budget title="依次定位超出预算的块">${overIds.length} 块超限 ↗</button>`:'';
+  return `<div class="usageLine" title="按现有规则估算，含重复索引的重叠区及补入的表头。P95 为第 95 百分位块大小。">
+    <span>索引总量 <b>~${total.toLocaleString('en-US')} tok</b></span>
+    <span>P95 <b>${p95}</b></span><span>峰值 <b>${peak}</b></span>
+    ${budget?`<span>预算 <b>${budget}</b></span>`:''}${alert}</div>`;
+}
+function badge(c) {
+  return `<span class="badge ${c.orphan?'orphan':''}" data-lo="${c.id}" data-tip="${c.orphan?'孤儿块 · ':''}${escapeHTML(c.source)} · 文内偏移 [${c.localStart}, ${c.localEnd})">#${c.id} · ${c.chars} chars · ~${c.tokens} tok</span>`;
+}
+function rankLabel(hit) {
+  return hit?`<span class="rank" data-lo="${hit.id}">Top ${hit.rank}${hit.rawRank>hit.rank?' (原 '+hit.rawRank+')':''} · Score ${hit.score.toFixed(2)}</span>`:'';
+}
+function groupBy(items,key) {
+  const groups=new Map();
+  for(const item of items) {
+    const k=item[key];
+    if(!groups.has(k)) groups.set(k,[]);
+    groups.get(k).push(item);
+  }
+  return groups;
+}
+function coreMetrics(data) {
+  const chunks=data.chunks;
+  return [chunks.length,chunks.length?Math.round(chunks.reduce((s,c)=>s+c.chars,0)/chunks.length):0,
+    chunks.filter(c=>c.orphan).length,data.issues.length];
+}
+const PAGE_SIZE=240, ISSUE_PAGE=80;
+function issuePage() {
+  const {issueGroups,issueOffset,split}=AppState;
+  const batch=[];
+  let offset=issueOffset;
+  for(const plan of issueGroups) {
+    const issues=plan.data.issues;
+    const available=ISSUE_PAGE-batch.length;
+    if(offset<issues.length) {
+      for(const w of issues.slice(offset,offset+available)) batch.push({...w,key:plan.key});
+    }
+    offset=Math.max(0,offset-issues.length);
+  }
+  const items=batch.map(w=>`<button class="problem" data-key="${w.key}" data-w="${w.index}"><span class="${severity(w)}">${icon('warning')}</span><b>${split?w.key+' ':''}#${w.id}</b> ${w.reason.split('，')[0]}${icon('next')}</button>`).join('');
+  if(issueOffset===0) $('issues').innerHTML=items||'<p class="small muted">未发现截断异常</p>';
+  else $('issues').insertAdjacentHTML('beforeend',items);
+  AppState.issueOffset+=batch.length;
+  if(AppState.issueOffset<AppState.issueTotal) $('issues').insertAdjacentHTML('beforeend','<button class="mini" id="moreIssues">加载更多异常</button>');
+}
+const Renderer={
+  metrics() {
+    const {A,B,split}=AppState;
+    const plans=activePlans(AppState);
+    const names=['总块数','平均块大小','孤儿块数','截断异常数'];
+    const a=coreMetrics(A.data), b=split?coreMetrics(B.data):null;
+    const {chars,tokens}=plans.find(p=>!p.error)?.data||A.data;
+    const metrics=[
+      ['type','总字符数',chars.length,'#4f46e5','#eeecff',''],
+      ['token','估算 Token',tokens,'#2671db','#e8f2ff','~tok'],
+      ['layers',names[0],a[0],'#8449dc','#f2ecff',''],
+      ['chart',names[1],a[1],'#079985','#dff8f2','字符'],
+      ['orphan',names[2],a[2],'#cd7a09','#fff4dc',''],
+      ['warning',names[3],a[3],'#e0475c','#ffebee','']
+    ];
+    $('metrics').innerHTML=metrics.map(([ic,name,v,fg,bg,unit],i)=>{
+      const value=split && i>=2
+        ? `<div class="planPair"><span><i>A</i>${A.error?'—':v}</span><span><i>B</i>${B.error?'—':b[i-2]}</span></div>`
+        : v.toLocaleString('en-US')+(unit?'<span class="unit">'+unit+'</span>':'');
+      return `<div class="metric"><div class="tile" style="--fg:${fg};--bg:${bg}">${icon(ic)}</div><div><dt>${name}</dt><dd>${value}</dd></div></div>`;
+    }).join('');
+    if(split) for(const plan of plans) {
+      const [own,other]=plan===A?[a,b]:[b,a];
+      paneNode(plan,'stats').innerHTML=names.map((name,i)=>{
+        const diff=own[i]-other[i];
+        const changed=!A.error&&!B.error && diff!==0;
+        const cls=changed?(i<2?'changed':diff<0?'better':'worse'):'';
+        const arrow=changed?(diff>0?' ↑':' ↓'):'';
+        const value=plan.error?'—':own[i]+(i===1?' 字':'')+arrow;
+        return `<div><dt>${name}</dt><dd class="${cls}">${value}</dd></div>`;
+      }).join('');
+      const error=paneNode(plan,'planError');
+      error.hidden=!plan.error;
+      error.textContent=plan.error;
+    }
+    $('report').hidden=!$('lint').checked;
+    AppState.issueGroups=plans.filter(p=>!p.error);
+    AppState.issueTotal=AppState.issueGroups.reduce((sum,p)=>sum+p.data.issues.length,0);
+    $('issueCount').textContent=AppState.issueTotal;
+    AppState.issueOffset=0;
+    issuePage();
+  },
+  preview(plan) {
+    const {chunks,chars}=plan.data;
+    const node=id=>paneNode(plan,id);
+    const warn=w=>warning(w,plan);
+    const query=$('query').value.trim(), cards=AppState.cards;
+    const {hits:matches,skipped}=BM25Search.search(chunks,query,+$('k').value,$('dedupe').checked);
+    const hits=new Map(matches.map(h=>[h.id,h]));
+    const out=node('output'),info=node('resultInfo');
+    const pages=Math.ceil(chunks.length/PAGE_SIZE);
+    plan.page=clamp(plan.page??Math.floor(((matches[0]?.id||1)-1)/PAGE_SIZE),0,Math.max(0,pages-1));
+    const first=plan.page*PAGE_SIZE, last=Math.min(first+PAGE_SIZE,chunks.length);
+    const visible=chunks.slice(first,last);
+    const issues=plan.data.issues.filter(w=>w.id>first && w.id<=last);
+    const at=groupBy(issues,'at'), byId=groupBy(issues,'id');
+    out.className='output '+(cards?'cardlist':'flow');
+    $('tip').hidden=true;
+    plan.ranges=null;
+    info.hidden=!query && !chunks.length;
+    plan.hits=matches;
+    info.innerHTML=usageLine(plan.data);
+    if(plan.data.documents?.length>1) info.insertAdjacentHTML('beforeend',`<span class="small muted">全库检索 · ${plan.data.documents.length} 份文档</span>`);
+    info.insertAdjacentHTML('beforeend','<button class="sourceJump" data-trace hidden></button>');
+    if(query) {
+      const links=matches.map(h=>`<button data-result="${h.id}" aria-pressed="false" title="${escapeHTML(docLabel(chunks[h.id-1]))} · Top ${h.rank}，得分 ${h.score.toFixed(2)}">${h.rank} · #${h.id} <span>${h.score.toFixed(2)}</span></button>`).join('');
+      info.insertAdjacentHTML('beforeend',matches.length
+        ?`<div class="rankNav"><b>命中 ${matches.length} 块${skipped?' · 跳过 '+skipped+' 重复':''}</b><div>${links}</div></div>`
+        :'<div>未找到匹配的切块，请尝试其他关键词。</div>');
+    }
+    if(pages>1) info.insertAdjacentHTML('beforeend',`<span class="row pager">
+      <button class="mini" data-page="${plan.page-1}" ${first?'':'disabled'}>上一页</button>
+      #${first+1} – ${last} / ${chunks.length}
+      <button class="mini" data-page="${plan.page+1}" ${last<chunks.length?'':'disabled'}>下一页</button></span>`);
+    if(plan.error && AppState.split) {
+      node('resultInfo').hidden=true;
+      node('track').innerHTML='';
+      out.innerHTML='<div class="empty">修正规则后即可更新本栏。</div>';
+      return;
+    }
+    if(!chunks.length) {
+      node('track').innerHTML='';
+      out.innerHTML='<div class="empty">输入或导入原文后，这里会实时显示切块。</div>';
+      return;
+    }
+    let flow='', map='', lo=first+1, hi=first;
+    const points=[...new Set([...visible.flatMap(c=>[c.start,c.end]),...at.keys()])].sort((a,b)=>a-b);
+    for(let i=0;i<points.length;i++) {
+      const p=points[i], next=points[i+1];
+      if(!cards) flow+=(at.get(p)||[]).map(warn).join('');
+      if(next===undefined) break;
+      while(chunks[lo-1]?.end<=p) lo++;
+      const isStart=hi<last && chunks[hi].start===p;
+      if(isStart) hi++;
+      const best=matches.find(h=>lo<=h.id && h.id<=hi);
+      const dim=query&&!best?' opacity-35':'';
+      const cls=color(best?.id||hi)+(lo<hi?' overlap':'')+dim;
+      const attrs=`data-lo="${lo}" data-hi="${hi}"`;
+      const problems=at.get(next);
+      const mark=problems?' issuepin'+(problems.some(w=>w.severity==='red')?' serious':''):'';
+      map+=`<button class="${cls+mark}" style="flex:${next-p} 1 0" ${attrs} aria-label="定位 Chunk #${hi}"></button>`;
+      if(cards) continue;
+      if(isStart) {
+        const hit=hits.get(hi),c=chunks[hi-1];
+        if(plan.data.documents.length>1 && (c.localId===1 || hi===first+1))
+          flow+=`<button class="docBreak" data-trace="${hi}" title="回到原文">${icon('file')}${escapeHTML(c.source)}${c.localId>1?'（续）':''}</button>`;
+        flow+=`<span id="${paneId(plan,'start-'+hi)}" class="${color(hi)}${query&&!hit?' opacity-35':''}" data-lo="${hi}">${$('badges').checked?badge(chunks[hi-1]):''}${extraBadges(chunks[hi-1])}${rankLabel(hit)}</span>`;
+      }
+      flow+=`<span data-begin="${p}" data-end="${next}" class="piece ${cls}${best?' hit':''}" ${attrs}>${visibleText(chars.slice(p,next).join(''))}</span>`;
+    }
+    node('track').innerHTML=map;
+    out.innerHTML=cards?visible.map(c=>{
+      const hit=hits.get(c.id);
+      return `<article class="chunk ${color(c.id)}${hit?' hit':query?' opacity-35':''}" id="${paneId(plan,'start-'+c.id)}" data-lo="${c.id}">
+        <div class="flex items-center justify-between"><div class="row meta">${badge(c)}${extraBadges(c)}${rankLabel(hit)}${(byId.get(c.id)||[]).map(warn).join('')}</div>
+        <button class="icon" title="复制此块" aria-label="复制 Chunk #${c.id}" data-copy="${c.id}">${icon('copy')}</button></div>
+        <button class="sourceJump" data-trace="${c.id}" title="定位原文选区">${icon('file')}${escapeHTML(docLabel(c))} ↗</button>
+        <div class="mono small muted">文内偏移 [${c.localStart}, ${c.localEnd})</div><p>${visibleText(c.headerPrefix||'')}<span data-begin="${c.start}" data-end="${c.end}">${visibleText(c.text.slice(c.headerPrefix?.length||0))}</span></p></article>`;
+    }).join(''):flow;
+    ReadingSync.refresh(plan);
+    plan.focused=null;
+    this.focus(plan,plan.pinned);
+  },
+  focus(plan,id) {
+    const link=paneNode(plan,'resultInfo').querySelector('[data-trace]');
+    if(link && link.dataset.trace!==String(plan.pinned||'')) {
+      const c=plan.data.chunks[plan.pinned-1];
+      link.hidden=!c;
+      link.dataset.trace=c?String(c.id):'';
+      link.textContent=c?'定位原文 · '+docLabel(c)+' ↗':'';
+    }
+    if(plan.focused===id) return;
+    plan.focused=id;
+    paneNode(plan,'output').classList.toggle('focus',!!id);
+    for(const b of paneNode(plan,'resultInfo').querySelectorAll('[data-result]')) b.setAttribute('aria-pressed',+b.dataset.result===id);
+    for(const el of $('pane'+plan.key).querySelectorAll('[data-lo]')) {
+      const on=id && +el.dataset.lo<=id && +(el.dataset.hi||el.dataset.lo)>=id;
+      el.classList.toggle('selected',!!on);
+      el.classList.toggle('faded',!!id&&!on);
+    }
+  },
+  tooltip(plan,el,x,y) {
+    const tip=$('tip');
+    const {lo,hi}=el.dataset;
+    let msg=el.dataset.tip;
+    if(+hi>+lo) {
+      const chunks=plan.data.chunks, messages=[];
+      for(let n=+lo;n<Math.min(+hi,+lo+5);n++) {
+        messages.push(`重叠区：同时属于 Chunk #${n} 与 Chunk #${n+1}（共 ${chunks[n-1].end-chunks[n].start} 字）`);
+      }
+      msg=messages.join('\n')+(hi-lo>5?`\n另有 ${hi-lo-5} 处重叠`:'');
+    } else if(el.closest('.track')) msg=`定位 Chunk #${lo} · ${plan.data.chunks[+lo-1].chars} 字`;
+    tip.hidden=!msg;
+    if(!msg) return;
+    tip.textContent=msg;
+    tip.style.left=clamp(x+12,6,innerWidth-tip.offsetWidth-8)+'px';
+    tip.style.top=(y+tip.offsetHeight+22>innerHeight?Math.max(5,y-tip.offsetHeight-12):y+16)+'px';
+  }
+};
+
+
+// ── AppState · 输入、异步正则、检索与导出 ──
+const SAMPLE=`# 检索增强生成（RAG）实践指南
+检索增强生成（Retrieval-Augmented Generation，简称 RAG）将信息检索与大语言模型结合起来。回答问题时，系统先从知识库中找出相关段落，再把这些段落作为上下文交给模型，让回答有据可查。
+
+## 1. 为什么需要文本切分？
+一本产品手册可能有数百页，而用户只想知道如何重置密码。如果把整本手册压缩成一个向量，关键步骤就容易被其他内容淹没。文本切分（Chunking）把长文档拆成更小的语义单元，让检索系统可以直接定位到相关段落。例如，找回密码的步骤和验证码的有效期就适合放在同一块中。理想的切块应该保留完整的意思，并携带章节标题、来源地址和原文偏移，方便读者回到对应位置核对信息。
+
+## 2. 如何选择切块参数？
+Chunk Size 决定每个块能容纳多少字符。较小的块适合检索精确事实，较大的块能保留更丰富的上下文。Chunk Overlap 让相邻块共享部分内容，即使答案跨越切分边界，也有机会在同一块里保留完整信息。重叠过多则会增加索引体积，导致多个检索结果内容相似。
+
+### 常见的参数组合
+| 文档类型 | Chunk Size | Overlap | 适用场景 |
+| --- | ---: | ---: | --- |
+| FAQ | 150 | 20 | 简短问答 |
+| 技术文档 | 400 | 60 | 操作步骤和配置示例 |
+| 研究报告 | 800 | 100 | 跨段落分析 |
+
+## 3. 构建检索流程
+下面的 Python 示例给出了从文档切分到检索的基本流程。先为每个块保留原文位置，再创建索引，最后根据用户问题返回得分最高的三个结果。
+\`\`\`python
+def search_document(document, question):
+    chunks = split_text(document, size=300, overlap=50)
+    index = BM25(chunks)
+    results = index.search(question, top_k=3)
+    return [chunks[item.id] for item in results]
+\`\`\`
+
+### 关键词检索与向量检索
+BM25 根据词频、逆文档频率和文档长度计算相关性。产品型号、错误代码等关键词往往适合精确匹配。向量检索（Vector Search）则擅长捕捉语义相似性，例如“忘记口令”和“密码找回”。实际系统可以结合两种方法，先分别召回候选段落，再对合并后的结果进行排序。
+
+## 4. 评估切分效果
+准备一组来自真实用户的问题，为每个问题标记能够支持答案的原文片段。调整切块参数时，观察 Top-K 结果是否覆盖完整答案，检查表格、代码与跨段落说明是否保持连贯。同时记录索引大小、查询耗时和重复内容占比，将不同方案放在同一组问题上比较。
+
+最后，回到原文检查每一处边界。`;
+// ── Presets · 只持久化参数，不保存原文和问题 ──
+const DEFAULT_SETTINGS={
+  mode:'Recursive',size:300,overlap:50,threshold:50,tokenBudget:0,repeatHeader:false,separators:JSON.stringify(DEFAULT_SEPS),
+  pattern:'第[一二三四五六七八九十0-9]+条',isRegex:true
+};
+const BUILTINS=[
+  {name:'通用文档默认',settings:{...DEFAULT_SETTINGS,size:500}},
+  {name:'精细问答切分',settings:{...DEFAULT_SETTINGS,overlap:60}},
+  {name:'规章条文按条切分',settings:{...DEFAULT_SETTINGS,mode:'Regex',size:600,overlap:0,
+    pattern:'(?=第[一二三四五六七八九十百0-9]+条)'}}
+];
+const STORAGE_KEY='chunking.presets.v1';
+const MODES=['Recursive','Markdown','Regex'];
+function loadPresets() {
+  try {
+    const entries=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+    if(!Array.isArray(entries)) return [];
+    return entries.map(p=>({...p,settings:{repeatHeader:false,tokenBudget:0,...p?.settings}})).filter(p=>typeof p?.name==='string' && p.name.trim() && MODES.includes(p.settings?.mode)
+      && Object.keys(DEFAULT_SETTINGS).every(k=>typeof p.settings[k]===typeof DEFAULT_SETTINGS[k]));
+  } catch { return []; }
+}
+function persistPresets(entries) {
+  try {localStorage.setItem(STORAGE_KEY,JSON.stringify(entries));}
+  catch {return false;}
+  AppState.custom=entries;
+  return true;
+}
+function createPlan(key,settings) {
+  return {key,settings:{...settings},preset:'',data:{chunks:[],chars:[],tokens:0,issues:[]},
+    pinned:null,focused:null,error:'',timer:0,worker:null,timeout:0,pending:false};
+}
+function createWorkspace() {
+  const A=createPlan('A',DEFAULT_SETTINGS), B=createPlan('B',BUILTINS[0].settings);
+  B.preset=BUILTINS[0].name;
+  return {A,B,split:false,editing:'A',cards:false,singleCards:false};
+}
+function activePlans(state) {return state.split?[state.A,state.B]:[state.A];}
+function setSplit(state,on) {
+  if(state.split===!!on) return;
+  if(on) state.singleCards=state.cards;
+  state.split=!!on;
+  state.cards=on?false:state.singleCards;
+  state.editing='A';
+}
+function copyAtoB(state) {
+  state.B.settings={...state.A.settings};
+  state.B.preset=state.A.preset;
+}
+const AppState={...createWorkspace(),custom:[],toastTimer:0};
+const currentPlan=()=>AppState[AppState.editing];
+function allPresets() {return [...BUILTINS,...AppState.custom];}
+function refreshPresets() {
+  const select=$('preset');
+  select.replaceChildren(new Option('当前参数（未选择预设）',''));
+  select.firstChild.disabled=true;
+  for(const [label,list] of [['内置预设',BUILTINS],['自定义预设',AppState.custom]]) {
+    if(!list.length) continue;
+    const group=document.createElement('optgroup');
+    group.label=label;
+    for(const p of list) group.append(new Option(p.name,p.name));
+    select.append(group);
+  }
+  syncPresetName();
+}
+function syncPresetName() {
+  const name=currentPlan().preset;
+  $('preset').value=name;
+  $('deletePreset').hidden=!AppState.custom.some(p=>p.name===name);
+}
+function bindPresets() {
+  $('preset').onchange=()=>{
+    const preset=allPresets().find(p=>p.name===$('preset').value);
+    if(!preset) return;
+    const plan=currentPlan();
+    plan.settings=SplitterEngine.normalize({...preset.settings});
+    plan.preset=preset.name;
+    syncSidebar();
+    syncCompact(plan);
+    recompute([plan]);
+  };
+  $('savePreset').onclick=()=>{
+    const {key,settings:o}=currentPlan();
+    $('presetName').value='';
+    $('presetError').textContent='';
+    $('presetInfo').textContent=`${AppState.split?'方案 '+key+' · ':''}${o.mode} · 块大小 ${o.size} · 重叠 ${o.overlap} · 孤儿阈值 ${o.threshold}${o.tokenBudget?' · 预算 ~'+o.tokenBudget+' tok':''}`;
+    $('presetDialog').showModal();
+    $('presetName').focus();
+  };
+  $('presetForm').onsubmit=e=>{
+    e.preventDefault();
+    const name=$('presetName').value.trim(), plan=currentPlan();
+    const failure=msg=>$('presetError').textContent=msg;
+    if(!name) return failure('请填写预设名称。');
+    if(allPresets().some(p=>p.name===name)) return failure('该名称已存在，请换一个名称。');
+    if(!persistPresets([...AppState.custom,{name,settings:{...plan.settings}}])) {
+      return failure('浏览器未能保存预设，请检查本地存储权限或可用空间。');
+    }
+    plan.preset=name;
+    refreshPresets();
+    $('presetDialog').close();
+    toast('已保存预设「'+name+'」');
+  };
+  $('deletePreset').onclick=()=>{
+    const name=currentPlan().preset;
+    const entry=AppState.custom.find(p=>p.name===name);
+    if(!entry) return;
+    if(!persistPresets(AppState.custom.filter(p=>p.name!==name))) return toast('删除失败，请检查本地存储权限。');
+    const linked=[AppState.A,AppState.B].filter(p=>p.preset===name);
+    for(const p of linked) p.preset='';
+    refreshPresets();
+    toast('已删除自定义预设',()=>{
+      if(allPresets().some(p=>p.name===name)) return toast('名称已被占用，无法恢复预设');
+      if(!persistPresets([...AppState.custom,entry])) return toast('恢复失败，请检查本地存储权限。');
+      for(const p of linked) {
+        if(!p.preset && Object.keys(DEFAULT_SETTINGS).every(k=>entry.settings[k]===p.settings[k])) p.preset=name;
+      }
+      refreshPresets();
+      toast('已恢复预设');
+    });
+  };
+}
+function toast(msg,undo) {
+  const el=$('toast');
+  el.textContent=msg;
+  if(undo) {
+    const button=document.createElement('button');
+    button.textContent='撤销';
+    button.onclick=undo;
+    el.append(button);
+  }
+  el.hidden=false;
+  clearTimeout(AppState.toastTimer);
+  AppState.toastTimer=setTimeout(()=>{el.hidden=true;el.replaceChildren();},undo?6500:2300);
+}
+const params=[['size','Chunk Size',50,2000,300],['overlap','Chunk Overlap',0,500,50],['threshold','孤儿块阈值',0,2000,50]];
+function syncParam(key,value,typing=false) {
+  const slider=$(key), box=$(key+'Num');
+  if(value==='' && typing) return;
+  const v=clamp(Math.trunc(+value||0),+slider.min,+slider.max);
+  slider.value=v;
+  if(!typing || +value>+slider.max) box.value=v;
+  slider.style.setProperty('--pct',((v-slider.min)/(slider.max-slider.min)*100)+'%');
+  if(key==='size') {
+    const max=Math.min(500,v-10);
+    $('overlap').max=$('overlapNum').max=max;
+    $('overlapMax').textContent=max;
+    syncParam('overlap',$('overlap').value);
+  }
+}
+function options() {
+  return {mode:currentPlan().settings.mode,size:+$('size').value,overlap:+$('overlap').value,
+    tokenBudget:$('useBudget').checked?clamp(Math.trunc(+$('tokenBudget').value||512),8,131072):0,
+    threshold:+$('threshold').value,repeatHeader:$('repeatHeader').checked,separators:$('seps').value,pattern:$('pattern').value,isRegex:$('isRegex').checked};
+}
+function renderChips() {
+  try {
+    const seps=JSON.parse($('seps').value);
+    $('chips').innerHTML=seps.map(s=>'<span>'+escapeHTML(s===''?'∅':JSON.stringify(s).slice(1,-1).replace(/ /g,'␣'))+'</span>').join('');
+  } catch { $('chips').textContent=''; }
+}
+function chooseMode(mode) {
+  for(const el of $('modes').children) el.setAttribute('aria-pressed',el.textContent===mode);
+  $('recursiveOpts').hidden=mode!=='Recursive';
+  $('regexOpts').hidden=mode!=='Regex';
+  $('mdOpts').hidden=mode!=='Markdown';
+}
+function setView(cards) {
+  AppState.cards=cards;
+  [...$('views').children].forEach((b,i)=>b.setAttribute('aria-pressed',!!i===cards));
+}
+// ── Split View · 每栏拥有独立设置、计算任务、选中范围与错误状态 ──
+function initPlanTools(plan) {
+  const key=plan.key;
+  const id=name=>paneId(plan,name);
+  const node=name=>paneNode(plan,name);
+  node('tools').innerHTML=`
+    <div class="flex justify-between items-center">
+      <h3 class="planName row">方案 ${key}<button id="${id('editHere')}" title="在左侧编辑本方案的全部参数">详细设置</button></h3>
+      ${key==='B'?'<button class="mini row" id="copyAB">'+icon('copy')+'复制 A 参数到 B</button>':''}
+    </div>
+    <div class="compact">
+      <label>切分模式<select aria-label="方案 ${key} 切分模式" id="${id('quickMode')}">${MODES.map(mode=>'<option>'+mode+'</option>').join('')}</select></label>
+      <label>Chunk Size<input aria-label="方案 ${key} Chunk Size" type="number" id="${id('quickSize')}" min="50" max="2000"></label>
+      <label>Overlap<input aria-label="方案 ${key} Overlap" type="number" id="${id('quickOverlap')}" min="0" max="500"></label>
+    </div>
+    <div class="planPattern row" id="${id('patternBox')}" hidden>
+      <label for="${id('quickPattern')}"></label>
+      <input class="mono" id="${id('quickPattern')}" aria-label="方案 ${key} 分隔规则" spellcheck="false">
+    </div>
+    <dl class="planStats" id="${id('stats')}"></dl>
+    <div id="${id('planError')}" class="planError" role="alert" hidden></div>`;
+  node('editHere').onclick=()=>{
+    selectPlan(key);
+    fold(false);
+    const aside=document.querySelector('aside');
+    aside.scrollTop=0;
+    aside.scrollIntoView({behavior:'smooth',block:'nearest'});
+  };
+  node('quickMode').onchange=e=>changePlan(plan,{mode:e.target.value},0);
+  node('quickPattern').oninput=e=>changePlan(plan,{pattern:e.target.value});
+  for(const [key,name] of [['size','quickSize'],['overlap','quickOverlap']]) {
+    const field=node(name);
+    field.oninput=()=>{
+      if(field.value==='' || +field.value<+field.min) return;
+      changePlan(plan,{[key]:+field.value},50,field);
+    };
+    field.onblur=()=>{
+      if(field.value!=='' && +field.value<+field.min) changePlan(plan,{[key]:+field.min},0);
+      else syncCompact(plan);
+    };
+    field.onkeydown=e=>{if(e.key==='Enter') field.blur();};
+  }
+}
+function syncCompact(plan,typing=null) {
+  const o=plan.settings;
+  const node=name=>paneNode(plan,name);
+  node('quickMode').value=o.mode;
+  node('quickOverlap').max=Math.min(500,o.size-10);
+  for(const [name,v] of [['quickSize',o.size],['quickOverlap',o.overlap]]) {
+    const field=node(name);
+    if(typing!==field || +field.value>+field.max) field.value=v;
+  }
+  node('patternBox').hidden=o.mode!=='Regex';
+  node('patternBox').firstElementChild.textContent=o.isRegex?'正则':'字符串';
+  if(node('quickPattern').value!==o.pattern) node('quickPattern').value=o.pattern;
+}
+function syncSidebar() {
+  const o=currentPlan().settings;
+  chooseMode(o.mode);
+  for(const [key] of params) syncParam(key,o[key]);
+  $('seps').value=o.separators;
+  $('pattern').value=o.pattern;
+  $('isRegex').checked=o.isRegex;
+  $('repeatHeader').checked=o.repeatHeader;
+  $('useBudget').checked=!!o.tokenBudget;
+  $('tokenBudget').disabled=!o.tokenBudget;
+  $('tokenBudget').value=o.tokenBudget||512;
+  $('budgetHelp').hidden=!o.tokenBudget;
+  renderChips();
+  syncPresetName();
+  refreshStatus();
+}
+function selectPlan(key) {
+  AppState.editing=key;
+  AppState.searchSide=key;
+  for(const b of $('editPlan').children) b.setAttribute('aria-pressed',b.dataset.key===key);
+  for(const p of [AppState.A,AppState.B]) {
+    const btn=paneNode(p,'editHere');
+    btn.setAttribute('aria-pressed',p.key===key);
+    btn.textContent=p.key===key?'正在编辑':'详细设置';
+  }
+  syncSidebar();
+}
+function changePlan(plan,patch,delay=50,typing=null) {
+  plan.settings=SplitterEngine.normalize({...plan.settings,...patch});
+  plan.preset='';
+  if(currentPlan()!==plan) selectPlan(plan.key);
+  else syncSidebar();
+  syncCompact(plan,typing);
+  recompute([plan],delay);
+}
+function fromSidebar(delay=50) {
+  const plan=currentPlan();
+  plan.settings=options();
+  plan.preset='';
+  syncPresetName();
+  syncCompact(plan);
+  recompute([plan],delay);
+}
+function showLayout() {
+  const split=AppState.split;
+  document.body.classList.toggle('comparing',split);
+  $('compare').setAttribute('aria-pressed',split);
+  $('previewTitle').textContent=split?'切块对比':'切块预览';
+  $('panes').classList.toggle('dual',split);
+  $('syncLabel').hidden=$('editPlan').hidden=$('tools').hidden=$('paneB').hidden=!split;
+  for(const p of [AppState.A,AppState.B]) syncCompact(p);
+  selectPlan('A');
+  setView(AppState.cards);
+}
+function toggleComparison() {
+  if(AppState.split) {
+    stopWork(AppState.B);
+    $('outputB').replaceChildren();
+    $('trackB').replaceChildren();
+  }
+  setSplit(AppState,!AppState.split);
+  showLayout();
+  recompute();
+}
+function stopWork(plan) {
+  clearTimeout(plan.timer);
+  clearTimeout(plan.timeout);
+  plan.worker?.terminate();
+  plan.worker=null;
+  plan.pending=false;
+}
+function refreshStatus() {
+  const plans=activePlans(AppState);
+  const pending=plans.some(p=>p.pending), invalid=plans.some(p=>p.error);
+  const current=currentPlan();
+  $('live').textContent=pending?'计算中':invalid?'规则待修正':'实时更新';
+  $('markdownExport').disabled=$('copyJSON').disabled=$('export').disabled=$('batchOpen').disabled=pending||invalid;
+  $('savePreset').disabled=current.pending || !!current.error;
+  $('jsonlTitle').textContent=AppState.split?'导出 '+current.key+' · JSONL':'导出 JSONL';
+  $('jsonl').disabled=current.pending || !!current.error || !current.data.chunks.length;
+  $('findDoc').disabled=current.pending || !!current.error || !current.data.documents?.[library.active]?.count;
+  $('err').hidden=!current.error;
+  $('err').textContent=current.error+(current.error&&!AppState.split?' 预览保留上次有效结果。':'');
+}
+function recompute(plans=activePlans(AppState),delay=0) {
+  const active=library.docs[library.active];
+  if(active && active.text!==$('source').value) {
+    active.text=$('source').value;
+    library.revision++;
+  }
+  $('batchResult').replaceChildren();
+  for(const plan of plans) {
+    stopWork(plan);
+    plan.pending=true;
+    plan.error='';
+  }
+  refreshStatus();
+  for(const plan of plans) {
+    if(delay) plan.timer=setTimeout(()=>computePlan(plan),delay);
+    else computePlan(plan);
+  }
+}
+function computePlan(plan) {
+  const o=plan.settings, docs=library.docs.map(({name,text})=>({name,text}));
+  function finish(regexResult) {
+    stopWork(plan);
+    const result=regexResult?.error?regexResult:splitCorpus(docs,o,$('lint').checked,regexResult);
+    const peer=plan===AppState.A?AppState.B:AppState.A;
+    const keepPlace=AppState.split && $('syncScroll').checked && !peer.pending && !peer.error && !plan.error
+      && peer.data.chars.length===result.chars?.length && !$('query').value.trim();
+    plan.error=result.error||'';
+    if(!result.error) {
+      plan.revision=library.revision;
+      plan.data=result;
+      plan.page=null;
+      plan.pinned=null;
+    }
+    refreshStatus();
+    Renderer.metrics();
+    Renderer.preview(plan);
+    if(keepPlace && !plan.error) ReadingSync.sync(peer);
+  }
+  if(o.mode!=='Regex'||!o.isRegex) return finish();
+  runWorker(plan,regexBreaks,[docs.map(d=>d.text),o.pattern,true],finish);
+}
+// ── Worker jobs · 用户正则统一在可取消、有超时的工作线程中运行 ──
+function runWorker(job,fn,args,finish) {
+  const code='onmessage=e=>postMessage(('+fn.toString()+')(...e.data));';
+  let url;
+  try {
+    url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+    const worker=job.worker=new Worker(url);
+    worker.onmessage=e=>{if(worker===job.worker) finish(e.data);};
+    worker.onerror=e=>{
+      e.preventDefault();
+      if(worker===job.worker) finish({error:'浏览器无法运行该规则，请检查浏览器设置。'});
+    };
+    worker.postMessage(args);
+    job.timeout=setTimeout(()=>finish({error:'处理耗时过长，请简化表达式。'}),1600);
+  } catch { finish({error:'当前浏览器无法启动工作线程。'}); }
+  finally { if(url) URL.revokeObjectURL(url); }
+}
+
+// ── PreCleaner · 按行过滤，保护代码、标题、列表和表格 ──
+function cleanText(text,opts={}) {
+  let remove=null;
+  if(opts.removeLines) {
+    if(!opts.pattern?.trim()) return {error:'请填写删除行的正则表达式。'};
+    try { remove=new RegExp(opts.pattern,'u'); }
+    catch { return {error:'删除行的正则表达式无效，请检查括号或转义。'}; }
+  }
+  const out=[];
+  let fence='', paragraph=[], removed=0;
+  function flush() {
+    if(paragraph.length) out.push(paragraph.join(''));
+    paragraph=[];
+  }
+  for(let line of text.split(/\r\n?|\n/)) {
+    const mark=line.trim().match(/^(?:`{3,}|~{3,})/)?.[0];
+    if(mark || fence) {
+      if(!fence) fence=mark;
+      else if(mark?.startsWith(fence) && line.trim()===mark) fence='';
+      flush();out.push(line);continue;
+    }
+    if(remove?.test(line)) {removed++;continue;}
+    const structural=/^\s*(?:#{1,6}\s|>|[-+*]\s|\d+[.)、]\s*|[-*_]{3,}\s*$)/.test(line)||line.includes('|');
+    if(opts.trimSpaces) line=line.replace(/[ \t\u3000]{2,}/g,' ');
+    if(!line.trim() || structural || !opts.joinLines) {
+      flush();out.push(line);continue;
+    }
+    if(paragraph.length) {
+      const prev=paragraph.pop().trimEnd();
+      line=line.trimStart();
+      paragraph.push(prev);
+      if(/[a-z0-9,;:.!?)]$/i.test(prev)&&/^[a-z0-9(]/i.test(line)) paragraph.push(' ');
+    }
+    paragraph.push(line);
+  }
+  flush();
+  return {text:out.join('\n'),removed};
+}
+const cleaner={undo:[],preview:null,worker:null};
+function invalidateClean(newDocument=false) {
+  stopWork(cleaner);
+  cleaner.preview=null;
+  if(newDocument) cleaner.undo.length=0;
+  $('cleanStatus').textContent='';
+  $('cleanPreview').hidden=true;
+  $('cleanPreview').value='';
+  $('applyClean').disabled=true;
+  $('undoClean').disabled=!cleaner.undo.length;
+}
+function bindCleaner() {
+  $('cleanToggle').onclick=()=>{
+    const open=$('cleanTools').hidden;
+    $('cleanTools').hidden=!open;
+    $('cleanToggle').setAttribute('aria-expanded',open);
+  };
+  $('cleanTools').oninput=()=>{
+    $('cleanPattern').hidden=!$('removeLines').checked;
+    invalidateClean();
+  };
+  $('previewClean').onclick=()=>{
+    invalidateClean();
+    const input=$('source').value;
+    const opts={joinLines:$('joinLines').checked,trimSpaces:$('trimSpaces').checked,
+      removeLines:$('removeLines').checked,pattern:$('cleanPattern').value};
+    $('cleanStatus').textContent='正在清洗…';
+    function finish(result) {
+      stopWork(cleaner);
+      if(result.error) { $('cleanStatus').textContent=result.error; return; }
+      if(input!==$('source').value) return;
+      cleaner.preview=result.text;
+      $('cleanPreview').hidden=false;
+      $('cleanPreview').value=result.text;
+      $('applyClean').disabled=result.text===input;
+      $('cleanStatus').textContent=`${Array.from(input).length} → ${Array.from(result.text).length} 字 · 删除 ${result.removed} 行`;
+    }
+    if(opts.removeLines) runWorker(cleaner,cleanText,[input,opts],finish);
+    else finish(cleanText(input,opts));
+  };
+  $('applyClean').onclick=()=>{
+    if(cleaner.preview===null) return;
+    cleaner.undo.push($('source').value);
+    if(cleaner.undo.length>10) cleaner.undo.shift();
+    $('source').value=cleaner.preview;
+    invalidateClean();recompute();toast('已应用清洗，可撤销还原');
+  };
+  $('undoClean').onclick=()=>{
+    if(!cleaner.undo.length) return;
+    $('source').value=cleaner.undo.pop();
+    invalidateClean();recompute();toast('已还原上一次清洗前的原文');
+  };
+}
+// ── Export · 保留原始码点偏移与实际检索内容 ──
+function planJSON(plan) {
+  const {chunks,issues,options:o,chars,tokens}=plan.data;
+  const settings={mode:o.mode,size:o.size,overlap:o.overlap,orphanThreshold:o.threshold,tokenBudget:o.tokenBudget,lint:$('lint').checked};
+  if(o.mode==='Markdown') settings.repeatHeader=o.repeatHeader;
+  if(o.mode==='Recursive') settings.separators=JSON.parse(o.separators);
+  if(o.mode==='Regex') Object.assign(settings,{pattern:o.pattern,isRegex:o.isRegex});
+  const query=$('query').value.trim(), topK=+$('k').value,dedupe=$('dedupe').checked;
+  return {settings,offsets:'Unicode code points [start,end)',totalChars:chars.length,
+    estimatedTokens:tokens,indexTokenUsage:plan.data.usage,documents:plan.data.documents,chunks,issues,search:{query,topK,dedupe,...BM25Search.search(chunks,query,topK,dedupe)}};
+}
+function jsonResult() {
+  const {A,B,split}=AppState;
+  return JSON.stringify(split?{A:planJSON(A),B:planJSON(B)}:planJSON(A),null,2);
+}
+// ── JSONL · 每行一个入库记录，只导出当前选中的单一方案 ──
+function indexRecords(plan) {
+  const {chunks,issues,options:o}=plan.data;
+  const byId=groupBy(issues,'id');
+  return chunks.map(c=>({
+    id:c.chunkKey,text:c.text,
+    metadata:{source:c.source,section_path:c.sectionPath,start:c.localStart,end:c.localEnd,
+      start_line:c.startLine,end_line:c.endLine,chunk_number:c.localId,
+      offset_unit:'unicode_code_point',end_exclusive:true,plan:plan.key,mode:o.mode,
+      estimated_tokens:c.tokens,repeated_header_chars:c.headerLength||0,
+      orphan:c.orphan,over_budget:c.overBudget,issues:(byId.get(c.id)||[]).map(w=>w.type)}
+  }));
+}
+function jsonLines(plan) {
+  return indexRecords(plan).map(record=>JSON.stringify(record)+'\n').join('');
+}
+// ── Report · 基于当前参数和问题重新计算，避免导出旧数据 ──
+function healthScore(data) {
+  if(!data.chunks.length) return null;
+  const affected=new Set(data.issues.map(w=>w.id));
+  for(const c of data.chunks) if(c.orphan || c.overBudget) affected.add(c.id);
+  return Math.round(100*(1-affected.size/data.chunks.length));
+}
+function mdCell(value) {
+  return escapeHTML(String(value)).replace(/([\\|`*_[\]~])/g,'\\$1').replace(/[\r\n]+/g,' ');
+}
+function markdownReport(plans,questions,threshold,lintOn,dedupe=false) {
+  const lines=['# 切分评测报告','','健康度为未标记孤儿、截断或 Token 超限的块占比，四舍五入为百分制。'];
+  if(!lintOn) lines.push('本次未开启断句体检，健康度仅考虑孤儿块及 Token 超限。');
+  lines.push('',`BM25 每题返回最多 3 个结果，零命中按 0 分计入平均值。已命中但 Top-1 低于 ${threshold} 分计为低分。得分受块长和块数影响，仅供参考。`);
+  if(dedupe) lines.push('','已开启结果去重。同正文或同文档区间重叠达到较短块 60% 时保留高分块，再向后补足。');
+  for(const {key,data} of plans) {
+    const {options:o,chunks,issues}=data;
+    const health=healthScore(data),[count,avg,orphans]=coreMetrics(data);
+    const result=BatchEval.run(chunks,questions,threshold,data.chars,dedupe);
+    lines.push('',`## 方案 ${key}`,'',`**健康度 ${health===null?'无数据':health+' / 100'}**`,'',
+      `原文 ${data.chars.length} 字，约 ${data.tokens} tokens。共 ${count} 块，平均 ${avg} 字，孤儿块 ${orphans} 个。`,'',
+      '### 切分参数','', '| 参数 | 值 |','| --- | --- |',
+      `| 切分模式 | ${o.mode} |`,`| Chunk Size | ${o.size} |`,`| Overlap | ${o.overlap} |`,
+      `| 孤儿块阈值 | ${o.threshold} |`,
+      `| 每块 Token 预算 | ${o.tokenBudget||'未启用'} |`);
+    if(o.mode==='Markdown') lines.push(`| 自动补表头 | ${o.repeatHeader?'开启':'关闭'} |`);
+    if(o.mode==='Recursive') lines.push(`| 分隔符 | ${mdCell(o.separators??JSON.stringify(DEFAULT_SEPS))} |`);
+    if(o.mode==='Regex') lines.push(`| ${o.isRegex?'正则':'字符串'} | ${mdCell(o.pattern)} |`);
+    const {total,p95,peak,overIds}=data.usage;
+    lines.push('',`估算索引总量 ${total} tok，含重叠和补入表头。P95 为 ${p95} tok，峰值 ${peak} tok。`);
+    if(overIds.length) lines.push('',`**有 ${overIds.length} 个受保护的块超出 Token 预算**，请在入库前检查 ${overIds.map(id=>'#'+id).join('、')}。`);
+    if(data.documents) {
+      lines.push('','### 文档来源','','| 文档 | 字符数 | 块数 |','| --- | ---: | ---: |');
+      for(const d of data.documents) lines.push(`| ${mdCell(d.name)} | ${d.end-d.start} | ${d.count} |`);
+    }
+    lines.push('','### 截断异常摘要','',lintOn?`共 ${issues.length} 条异常。`:'体检已关闭。');
+    for(const [reason,items] of groupBy(issues,'reason')) {
+      lines.push(`- ${reason}（${items.length} 条） ${items.slice(0,12).map(w=>'#'+w.id+' @ '+w.at).join('、')}${items.length>12?'…':''}`);
+    }
+    lines.push('','### 批量 BM25 评测','',
+      `共 ${result.rows.length} 题，平均 Top-1 得分 ${result.average.toFixed(2)}，零命中 ${result.zero} 题，低分 ${result.low} 题。`,'');
+    if(dedupe) lines.push(`本轮共跳过 ${result.skipped} 个重复候选。`,'');
+    const ev=result.evidence;
+    if(ev.labeled) lines.push(`有效标注 ${ev.valid} / ${ev.labeled}，Hit@3 ${percent(ev.hitAt3)}，MRR@3 ${ev.mrrAt3?.toFixed(3)??'—'}。完整片段匹配忽略空白和大小写。未标注与原文无此证据的题目不参与计算，证据跨块和未进前三计 0。`,'');
+    lines.push('| 问题 | Top-1 | Top-2 | Top-3 | 首个命中片段 |'+(ev.labeled?' 预期片段 | 证据核验 |':''),
+      '| --- | --- | --- | --- | --- |'+(ev.labeled?' --- | --- |':''));
+    for(const row of result.rows) {
+      const top=row.hits[0];
+      const scores=[0,1,2].map(i=>row.hits[i]?'#'+row.hits[i].id+' · '+row.hits[i].score.toFixed(2)+(row.hits[i].rawRank>i+1?' (原 '+row.hits[i].rawRank+')':''):'—');
+      const excerpt=top?BatchEval.snippet(chunks[top.id-1].text,row.question):'未命中';
+      const source=top && data.documents?docLabel(chunks[top.id-1])+' · ':'';
+      const fields=[row.question,...scores,source+excerpt];
+      if(ev.labeled) fields.push(row.expected||'—',evidenceLabel(row.check)+(row.check?.id?' #'+row.check.id:''));
+      lines.push('| '+fields.map(mdCell).join(' | ')+' |');
+    }
+  }
+  return lines.join('\n')+'\n';
+}
+function download(content,type,name) {
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}));
+  a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+// ── Browser actions · 剪贴板、文件、外观和视图交互 ──
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.style.cssText='position:fixed;left:-9999px;top:0';
+    document.body.append(ta);ta.select();
+    try { if(!document.execCommand('copy')) throw Error(); }
+    catch {toast('复制失败，请检查浏览器剪贴板权限');return;}
+    finally {ta.remove();}
+  }
+  toast('已复制到剪贴板');
+}
+// ── Document library · 一个原文编辑器，按文档隔离撤销历史，检索覆盖全部文档 ──
+const library={docs:[],active:0,request:0,revision:0};
+function showDocument(index) {
+  const doc=library.docs[index];
+  if(!doc) return;
+  library.active=index;
+  $('docSelect').value=String(index);
+  $('docSelect').title=doc.name;
+  $('source').value=doc.text;
+  $('source').scrollTop=0;
+  cleaner.undo=doc.undo;
+  invalidateClean();
+  refreshStatus();
+}
+function setLibrary(docs,active=0) {
+  library.request++;
+  library.revision++;
+  library.docs=docs;
+  const select=$('docSelect');
+  select.replaceChildren();
+  docs.forEach((d,i)=>select.add(new Option(d.name,String(i))));
+  $('docCount').textContent=docs.length+' 份文档';
+  $('removeDoc').hidden=docs.length<2;
+  showDocument(active);
+}
+function replaceLibrary(docs,index,msg) {
+  const before=library.docs,prev=library.active;
+  setLibrary(docs,index);
+  const version=library.revision;
+  recompute();
+  toast(msg,()=>{
+    if(library.revision!==version) return toast('原文已修改，保留当前内容');
+    setLibrary(before,prev);
+    recompute();
+    toast('已恢复上次文档集');
+  });
+}
+async function loadFiles(files,append=false) {
+  const selected=Array.from(files);
+  if(!selected.length) return;
+  const allowed=selected.filter(file=>/\.(txt|md)$/i.test(file.name));
+  if(!allowed.length) return toast('请导入 .txt 或 .md 文件');
+  const request=++library.request,revision=library.revision;
+  const rows=await Promise.all(allowed.map(async file=>{
+    try {return {name:file.name,text:await file.text()};} catch {return null;}
+  }));
+  if(request!==library.request) return;
+  if(revision!==library.revision) return toast('读取时原文已变更，已保留当前文档，请重新导入');
+  const current=append?library.docs:[];
+  const added=uniqueDocuments(current,rows.filter(Boolean));
+  if(!added.length) return toast('读取失败，当前文档已保留');
+  const skipped=selected.length-added.length;
+  replaceLibrary([...current,...added],current.length,
+    `已${append?'追加':'导入'} ${added.length} 份文档`+(skipped?`，跳过 ${skipped} 份`:''));
+}
+function traceSource(plan,id) {
+  if(plan.pending || plan.error || plan.revision!==library.revision) return toast('请等待切分完成或修正规则');
+  const chunk=plan.data.chunks[id-1];
+  if(!chunk) return;
+  showDocument(chunk.documentIndex);
+  const field=$('source'),[start,end]=selectionRange(field.value,chunk);
+  // 原文 textarea 使用 UTF-16，选区不包含自动补入的表头。
+  field.focus({preventScroll:true});
+  field.setSelectionRange(start,end,'backward');
+  field.scrollIntoView({block:'center',behavior:'smooth'});
+  const mirror=document.createElement('div'),style=getComputedStyle(field);
+  mirror.style.cssText='position:fixed;left:-100000px;top:0;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;box-sizing:border-box';
+  for(const prop of ['font','lineHeight','padding','letterSpacing','tabSize','wordBreak']) mirror.style[prop]=style[prop];
+  mirror.style.width=field.clientWidth+'px';
+  mirror.textContent=field.value.slice(0,start);
+  const marker=document.createElement('span');
+  marker.textContent=field.value.slice(start,start+1)||' ';
+  mirror.append(marker);
+  document.body.append(mirror);
+  field.scrollTop=Math.max(0,marker.offsetTop-parseFloat(style.paddingTop));
+  mirror.remove();
+}
+function bindLibrary() {
+  $('import').onclick=()=>$('file').click();
+  $('appendDocs').onclick=()=>$('addFiles').click();
+  for(const name of ['file','addFiles']) $(name).onchange=e=>{
+    loadFiles(e.target.files,name==='addFiles');
+    e.target.value='';
+  };
+  $('docSelect').onchange=e=>showDocument(+e.target.value);
+  $('findDoc').onclick=()=>{
+    const plan=currentPlan(),id=plan.data.documents?.[library.active]?.firstId;
+    if(id) locate(plan,id);
+  };
+  $('removeDoc').onclick=()=>{
+    if(library.docs.length<=1) return;
+    const docs=library.docs.filter((_,i)=>i!==library.active);
+    replaceLibrary(docs,Math.min(library.active,docs.length-1),'已移除当前文档');
+  };
+  $('jsonl').onclick=()=>{
+    const plan=currentPlan();
+    download(jsonLines(plan),'application/x-ndjson','chunks-'+plan.key+'.jsonl');
+  };
+  $('example').onclick=()=>replaceLibrary(uniqueDocuments([],[{name:'RAG 实践指南.md',text:SAMPLE}]),0,'已加载示例');
+  $('clear').onclick=()=>{
+    const index=library.active, docs=library.docs.slice();
+    docs[index]={name:docs.length===1?'原文.txt':docs[index].name,text:'',undo:[]};
+    replaceLibrary(docs,index,'已清空当前文档');
+    $('source').focus();
+  };
+}
+function theme(dark) {
+  document.documentElement.classList.toggle('dark',dark);
+  $('theme').innerHTML=icon(dark?'sun':'moon');
+  $('theme').title=dark?'切换浅色模式':'切换暗黑模式';
+  $('theme').setAttribute('aria-label',$('theme').title);
+  try {localStorage.setItem('chunking.theme',dark?'dark':'light');} catch {}
+}
+function fold(value) {
+  document.querySelector('.workspace').classList.toggle('folded',value);
+  $('fold').innerHTML=icon(value?'unfold':'fold');
+  $('fold').title=value?'展开设置':'折叠设置';
+  $('fold').setAttribute('aria-expanded',!value);
+  $('fold').setAttribute('aria-label',$('fold').title);
+}
+function reset(initial=false) {
+  stopWork(AppState.A);
+  stopWork(AppState.B);
+  const {A,B,...layout}=createWorkspace();
+  Object.assign(AppState.A,A);
+  Object.assign(AppState.B,B);
+  Object.assign(AppState,layout);
+  invalidateClean(true);
+  $('cleanToggle').setAttribute('aria-expanded','false');
+  $('cleanTools').hidden=true;
+  $('joinLines').checked=$('trimSpaces').checked=true;
+  $('removeLines').checked=false;
+  $('cleanPattern').hidden=true;
+  $('cleanPattern').value=$('cleanPattern').defaultValue;
+  setLibrary(uniqueDocuments([],[{name:'RAG 实践指南.md',text:SAMPLE}]));
+  $('query').value='';$('k').value=3;
+  $('questions').value=SAMPLE_QUESTIONS;
+  $('lowScore').value=1;
+  $('dedupe').checked=$('batchDedupe').checked=false;
+  $('dedupeNote').hidden=true;
+  $('syncScroll').checked=true;
+  $('keys').open=false;
+  $('sepEditor').hidden=true;$('chips').hidden=false;
+  $('badges').checked=$('lint').checked=true;
+  $('invisible').checked=false;
+  let dark=false;
+  try {dark=initial && localStorage.getItem('chunking.theme')==='dark';} catch {}
+  theme(dark);
+  fold(innerWidth<=780);
+  refreshPresets();
+  showLayout();
+  recompute();
+}
+function followDocument(plan,id) {
+  const index=plan.data.chunks[id-1]?.documentIndex;
+  if(index!=null && index!==library.active && plan.revision===library.revision && !plan.error && !plan.pending)
+    showDocument(index);
+}
+function locate(plan,id,target) {
+  AppState.searchSide=plan.key;
+  followDocument(plan,id);
+  plan.pinned=id;
+  const page=Math.floor((id-1)/PAGE_SIZE);
+  if(plan.page!==page) {plan.page=page;Renderer.preview(plan);}
+  if(typeof target==='string') target=paneNode(plan,target);
+  Renderer.focus(plan,id);
+  const el=target||paneNode(plan,'start-'+id);
+  const paired=AppState.split && $('syncScroll').checked;
+  el?.scrollIntoView({behavior:paired?'instant':'smooth',block:'center'});
+  if(paired) {
+    const out=paneNode(plan,'output');
+    ReadingSync.muted.set(out,out.scrollTop);
+    const offset=target?.dataset.at??plan.data.chunks[id-1]?.start;
+    if(offset!=null) ReadingSync.align(plan,+offset);
+  }
+}
+function bindPreview(key) {
+  const preview=$('pane'+key);
+  preview.addEventListener('pointermove',e=>{
+    const plan=AppState[key],el=e.target.closest('[data-lo]');
+    if(!el) {
+      $('tip').hidden=true;
+      Renderer.focus(plan,plan.pinned);
+      return;
+    }
+    if(!plan.pinned && e.pointerType!=='touch') Renderer.focus(plan,+el.dataset.hi||+el.dataset.lo);
+    Renderer.tooltip(plan,el,e.clientX,e.clientY);
+  });
+  preview.addEventListener('pointerleave',()=>{
+    $('tip').hidden=true;
+    Renderer.focus(AppState[key],AppState[key].pinned);
+  });
+  preview.addEventListener('focusin',e=>{
+    if(!e.target.dataset.tip) return;
+    const box=e.target.getBoundingClientRect();
+    Renderer.tooltip(AppState[key],e.target,box.left,box.bottom);
+  });
+  preview.addEventListener('focusout',()=>$('tip').hidden=true);
+  preview.querySelector('.resultInfo').onclick=e=>{
+    const trace=e.target.closest('[data-trace]');
+    if(trace) return traceSource(AppState[key],+trace.dataset.trace);
+    const result=e.target.closest('[data-result]');
+    if(result) return locate(AppState[key],+result.dataset.result);
+    if(e.target.closest('[data-budget]')) {
+      const plan=AppState[key],ids=plan.data.usage.overIds;
+      const id=ids[(ids.indexOf(plan.pinned)+1)%ids.length];
+      if(id) locate(plan,id);
+      return;
+    }
+    const btn=e.target.closest('[data-page]');
+    if(!btn) return;
+    const plan=AppState[key];
+    plan.page=+btn.dataset.page;
+    plan.pinned=null;
+    Renderer.preview(plan);
+    ReadingSync.scroll(plan,0);
+    ReadingSync.align(plan,plan.data.chunks[plan.page*PAGE_SIZE].start,0);
+  };
+  preview.querySelector('.track').onclick=e=>{
+    const el=e.target.closest('[data-lo]');
+    if(el) locate(AppState[key],+el.dataset.hi);
+  };
+  preview.querySelector('.output').onclick=e=>{
+    const plan=AppState[key],copy=e.target.closest('[data-copy]');
+    const trace=e.target.closest('[data-trace]');
+    if(trace) return traceSource(plan,+trace.dataset.trace);
+    if(copy) return copyText(plan.data.chunks[+copy.dataset.copy-1].text);
+    if(!window.getSelection().isCollapsed) return;
+    const el=e.target.closest('[data-lo]');
+    const id=el?(+el.dataset.hi||+el.dataset.lo):null;
+    if(id) {
+      AppState.searchSide=key;
+      followDocument(plan,id);
+    }
+    plan.pinned=id===plan.pinned?null:id;
+    Renderer.focus(plan,plan.pinned);
+  };
+}
+function refreshSearch(event) {
+  for(const plan of activePlans(AppState)) {
+    if(!event || event.target===$('query')) plan.page=null;
+    plan.pinned=null;
+    Renderer.preview(plan);
+  }
+}
+function bindShortcuts() {
+  document.addEventListener('pointerdown',e=>{
+    if(!$('keys').contains(e.target)) $('keys').open=false;
+  });
+  $('query').addEventListener('keydown',e=>{
+    if(e.key!=='Enter'||e.isComposing) return;
+    e.preventDefault();
+    const preferred=AppState[AppState.searchSide];
+    const plan=preferred?.hits?.length?preferred:activePlans(AppState).find(p=>p.hits?.length);
+    if(!plan || plan.pending || plan.error) return;
+    const {hits,pinned}=plan;
+    const active=hits.findIndex(h=>h.id===pinned);
+    const next=active<0?(e.shiftKey?hits.length-1:0):(active+(e.shiftKey?-1:1)+hits.length)%hits.length;
+    locate(plan,hits[next].id);
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.isComposing || document.querySelector('dialog[open]')) return;
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k') {
+      e.preventDefault();
+      $('query').focus();$('query').select();
+    } else if(e.altKey && !e.ctrlKey && !e.metaKey && ['KeyA','KeyB'].includes(e.code)) {
+      e.preventDefault();
+      if(!e.repeat) toggleComparison();
+    } else if(e.key==='Escape') {
+      e.preventDefault();
+      if($('keys').open) {$('keys').open=false;return;}
+      $('tip').hidden=true;
+      if($('query').value) {$('query').value='';refreshSearch();}
+      else for(const plan of activePlans(AppState)) {
+        plan.pinned=null;
+        Renderer.focus(plan,null);
+      }
+    }
+  });
+}
+// ── ReadingSync · 按原文码点定位。卡片中的合成表头、角标和报警图标不占用偏移。
+const ReadingSync={
+  muted:new WeakMap(),
+  positions:new WeakMap(),
+  refresh(plan) {
+    plan.ranges=null;
+    if(!AppState.split) return;
+    const out=paneNode(plan,'output');
+    this.muted.set(out,out.scrollTop);
+  },
+  ranges(plan) {
+    if(!plan.ranges) plan.ranges=Array.from(paneNode(plan,'output').querySelectorAll('[data-begin]'));
+    return plan.ranges;
+  },
+  // Range 使用 UTF-16 单元。缓存可见文本与原文字符的对应关系，包括额外的换行符标记。
+  line(node,n) {
+    const text=node.firstChild;
+    if(!text?.length) return node.getBoundingClientRect();
+    let offsets=this.positions.get(node);
+    if(!offsets) {
+      const value=text.data, marks=$('invisible').checked;
+      offsets=[0];
+      for(let i=0;i<value.length;) {
+        if(marks && value[i]==='↵' && value[i+1]==='\n') i+=2;
+        else i+=value.codePointAt(i)>65535?2:1;
+        offsets.push(i);
+      }
+      this.positions.set(node,offsets);
+    }
+    const range=document.createRange();
+    range.setStart(text,offsets[n]??0);
+    range.setEnd(text,offsets[n+1]??text.length);
+    const rect=range.getBoundingClientRect();
+    return rect.height?rect:node.getBoundingClientRect();
+  },
+  read(plan) {
+    const out=paneNode(plan,'output'), nodes=this.ranges(plan);
+    if(!nodes.length) return null;
+    if(out.scrollTop<=0) return {offset:+nodes[0].dataset.begin,fraction:0};
+    if(out.scrollHeight-out.clientHeight-out.scrollTop<=1)
+      return {offset:+nodes.at(-1).dataset.end-1,fraction:1};
+    const y=out.getBoundingClientRect().top+out.clientHeight/2;
+    let lo=0,hi=nodes.length-1;
+    while(lo<hi) {
+      const mid=(lo+hi)>>>1;
+      if(nodes[mid].getBoundingClientRect().bottom<y) lo=mid+1; else hi=mid;
+    }
+    const node=nodes[lo],start=+node.dataset.begin;
+    lo=0;hi=+node.dataset.end-start-1;
+    while(lo<hi) {
+      const mid=(lo+hi)>>>1;
+      if(this.line(node,mid).bottom<y) lo=mid+1; else hi=mid;
+    }
+    return {offset:start+lo,fraction:.5};
+  },
+  scroll(plan,top) {
+    const out=paneNode(plan,'output');
+    out.scrollTop=top;
+    this.muted.set(out,out.scrollTop);
+  },
+  move(plan,offset,fraction=.5) {
+    if(plan.error||plan.pending) return;
+    let nodes=this.ranges(plan);
+    if(!nodes.length || offset<+nodes[0].dataset.begin || offset>=+nodes.at(-1).dataset.end) {
+      const chunk=chunkAtOffset(plan.data.chunks,offset);
+      if(!chunk) return;
+      plan.page=Math.floor((chunk.id-1)/PAGE_SIZE);
+      plan.pinned=null;
+      Renderer.preview(plan);
+      nodes=this.ranges(plan);
+    }
+    if(!nodes.length) return;
+    let lo=0,hi=nodes.length;
+    while(lo<hi) {
+      const mid=(lo+hi)>>>1;
+      if(+nodes[mid].dataset.begin<=offset) lo=mid+1; else hi=mid;
+    }
+    const node=nodes[Math.max(0,lo-1)];
+    const rect=this.line(node,offset-Number(node.dataset.begin));
+    const out=paneNode(plan,'output');
+    const next=out.scrollTop+rect.top-out.getBoundingClientRect().top-(out.clientHeight-rect.height)*fraction;
+    this.scroll(plan,fraction===0&&node===nodes[0]?0:next);
+  },
+  align(plan,offset,fraction=.5) {
+    if(!AppState.split || !$('syncScroll').checked || plan.pending || plan.error) return;
+    this.move(plan===AppState.A?AppState.B:AppState.A,offset,fraction);
+  },
+  sync(plan) {
+    if(!AppState.split || !$('syncScroll').checked) return;
+    const anchor=this.read(plan);
+    if(anchor) this.align(plan,anchor.offset,anchor.fraction);
+  }
+};
+function bindScroll() {
+  for(const key of ['A','B']) {
+    const out=paneNode(AppState[key],'output');
+    out.addEventListener('scroll',()=>{
+      const target=ReadingSync.muted.get(out);
+      ReadingSync.muted.delete(out);
+      if(target!==out.scrollTop) ReadingSync.sync(AppState[key]);
+    },{passive:true});
+  }
+  $('syncScroll').onchange=()=>ReadingSync.sync(AppState.A);
+}
+function bindComparison() {
+  for(const key of ['A','B']) {
+    initPlanTools(AppState[key]);
+    bindPreview(key);
+  }
+  $('compare').onclick=toggleComparison;
+  for(const btn of $('editPlan').children) btn.onclick=()=>selectPlan(btn.dataset.key);
+  $('copyAB').onclick=()=>{
+    copyAtoB(AppState);
+    syncCompact(AppState.B);
+    if(currentPlan()===AppState.B) syncSidebar();
+    recompute([AppState.B]);
+    toast('已将方案 A 的全部切分参数复制到 B');
+  };
+  window.addEventListener('scroll',()=>$('tip').hidden=true,true);
+  bindShortcuts();
+  bindScroll();
+  $('issues').onclick=e=>{
+    if(e.target.id==='moreIssues') {e.target.remove();issuePage();return;}
+    const btn=e.target.closest('[data-w]');
+    if(!btn) return;
+    const plan=AppState[btn.dataset.key];
+    const w=plan.data.issues[+btn.dataset.w];
+    locate(plan,w.id,'warning-'+w.index);
+  };
+  [...$('views').children].forEach((b,i)=>b.onclick=()=>{
+    setView(!!i);
+    for(const p of activePlans(AppState)) Renderer.preview(p);
+  });
+}
+
+// ── Batch evaluation · 使用当前有效切块，固定逐题检索 Top-3 ──
+function batchSummary(result,key,other) {
+  const {average,zero,low,evidence:ev}=result;
+  const wins=name=>other && ev.valid && ev[name]>other.evidence[name]?'better':'';
+  const metrics=ev.labeled?`<div class="evidenceStats">
+      <span>有效标注 <strong>${ev.valid} / ${ev.labeled}</strong></span>
+      <span title="前三个结果中包含完整预期片段的有效标注占比">Hit@3 <strong class="${wins('hitAt3')}">${percent(ev.hitAt3)}</strong></span>
+      <span title="首个正确结果的排名倒数均值，前三个结果未命中计零">MRR@3 <strong class="${wins('mrrAt3')}">${ev.mrrAt3?.toFixed(3)??'—'}</strong></span>
+    </div>`:'';
+  return `<div class="summaryBox">
+    <dl>${other?'<div class="tag">方案 '+key+'</div>':''}
+    <div><dt>平均 Top-1 得分</dt><dd>${average.toFixed(2)}</dd></div>
+    <div><dt>零命中</dt><dd class="${zero?'severe':''}">${zero}</dd></div>
+    <div><dt>低分问题</dt><dd class="${low?'moderate':''}">${low}</dd></div></dl>${metrics}
+  </div>`;
+}
+function evidenceVerdict(check,key) {
+  if(!check) return '';
+  const label=evidenceLabel(check);
+  if(!check.id) return `<span class="verdict severe">${label}</span>`;
+  return `<button class="verdict ${check.rank?'better':'moderate'}" data-jump="${key}" data-id="${check.id}"
+    title="定位${check.status==='split'?'证据起点':'证据所在切块'}">${label} · #${check.id} ↗</button>`;
+}
+function batchCell(plan,row,threshold) {
+  const {hits,score,question}=row;
+  const key=plan.key;
+  const label=AppState.split?'<span class="mobilePlan">方案 '+key+'</span>':'';
+  const verdict=evidenceVerdict(row.check,key);
+  if(!hits.length) return `<div class="evalHit muted">${label}未命中 ${verdict}</div>`;
+  const top=hits[0],snippet=BatchEval.snippet(plan.data.chunks[top.id-1].text,question);
+  const more=hits.slice(1).map(h=>`<button data-jump="${key}" data-id="${h.id}">Top ${h.rank} · #${h.id} · ${h.score.toFixed(2)}${h.rawRank>h.rank?' (原 '+h.rawRank+')':''}</button>`).join('');
+  return `<div class="evalHit" data-jump="${key}" data-id="${top.id}" tabindex="0" aria-label="定位方案 ${key} Chunk #${top.id}">
+    <div class="topLine">${label}<b>Top 1 · Chunk #${top.id}</b><strong>${score.toFixed(2)}</strong>${score<threshold?'<em>低分</em>':''}</div>
+    ${verdict}${row.skipped?'<div class="small muted">已跳过 '+row.skipped+' 个重复候选</div>':''}<div class="hitOrigin">${escapeHTML(docLabel(plan.data.chunks[top.id-1]))}</div><p class="sub">${escapeHTML(snippet)}</p>${more?'<div class="otherHits">'+more+'</div>':''}
+  </div>`;
+}
+function runBatch() {
+  const input=$('questions').value,threshold=+$('lowScore').value;
+  const out=$('batchResult');
+  const message=msg=>out.innerHTML='<p class="feedback">'+msg+'</p>';
+  if(!BatchEval.questions(input).length) return message('请先输入至少一个测试问题。');
+  if(!$('lowScore').value || !Number.isFinite(threshold) || threshold<0) return message('低分阈值需为非负数。');
+  const plans=activePlans(AppState);
+  if(plans.some(p=>p.pending||p.error)) return message('请等待切分完成或修正规则后再评测。');
+  const results=plans.map(p=>BatchEval.run(p.data.chunks,input,threshold,p.data.chars,$('dedupe').checked));
+  const summary=results.map((r,i)=>batchSummary(r,plans[i].key,results[1-i])).join('');
+  const rows=results[0].rows.map(({question,expected},i)=>{
+    const first=results.findIndex(r=>r.rows[i].hits.length);
+    const jump=first===-1?'':`data-jump="${plans[first].key}" data-id="${results[first].rows[i].hits[0].id}"`;
+    return `<div class="evalRow" data-index="${i}">
+      <div class="evalQuestion ${jump?'jumpable':''}" ${jump}><span>${String(i+1).padStart(2,'0')}</span>${escapeHTML(question)}${expected?'<p class="evidenceText">预期 · '+escapeHTML(expected)+'</p>':''}</div>
+      ${plans.map((p,j)=>batchCell(p,results[j].rows[i],threshold)).join('')}
+    </div>`;
+  }).join('');
+  out.innerHTML=`<div class="summaryGrid">${summary}</div>
+    <p class="batchNote">${plans[0].data.chunks.length?'':'原文为空，所有问题均未命中。'}零命中按 0 分计入平均值。低分指已命中且 Top-1 得分低于 ${threshold}。点击命中结果可定位切块。BM25 得分受切块数量和长度影响，仅供参考。</p>
+    ${results[0].evidence.labeled?'<p class="batchNote">按完整片段匹配，忽略空白和大小写。未标注及原文找不到的证据不计入指标。Hit@3 为前三名证据命中率，MRR@3 为首个命中排名倒数的均值。跨块或未进前三计 0。</p>':''}
+    <div class="evalTable">
+      <div class="evalRow evalHead"><div>测试问题</div>${plans.map(p=>'<div>'+(AppState.split?'方案 '+p.key+' · ':'')+'命中结果与片段</div>').join('')}</div>
+      ${rows}
+    </div>`;
+}
+function bindBatch() {
+  const dialog=$('batchDialog');
+  function questionCount() {
+    const cases=BatchEval.parse($('questions').value);
+    const labeled=cases.filter(r=>r.expected).length;
+    $('questionCount').textContent=cases.length+' 题'+(labeled?' · '+labeled+' 题已标注':'');
+  }
+  function invalidate() {
+    $('batchResult').replaceChildren();
+    questionCount();
+  }
+  $('batchOpen').onclick=()=>{
+    questionCount();
+    dialog.classList.toggle('compareBatch',AppState.split);
+    dialog.showModal();
+    dialog.scrollTop=0;
+  };
+  $('questions').oninput=$('lowScore').oninput=invalidate;
+  $('dedupe').onchange=$('batchDedupe').onchange=e=>{
+    const enabled=e.target.checked;
+    $('dedupe').checked=$('batchDedupe').checked=enabled;
+    $('dedupeNote').hidden=!enabled;
+    const rerun=dialog.open && $('batchResult').childElementCount>0;
+    invalidate();
+    refreshSearch();
+    if(rerun) runBatch();
+  };
+  $('evidenceExample').onclick=()=>{$('questions').value=EVIDENCE_EXAMPLE;invalidate();};
+  $('sampleQuestions').onclick=()=>{$('questions').value=SAMPLE_QUESTIONS;invalidate();};
+  $('batchRun').onclick=runBatch;
+  $('batchResult').onclick=e=>{
+    const hit=e.target.closest('[data-jump]');
+    if(!hit) return;
+    const index=+hit.closest('[data-index]').dataset.index;
+    const plan=AppState[hit.dataset.jump];
+    dialog.close();
+    $('query').value=BatchEval.questions($('questions').value)[index];
+    $('k').value=3;
+    refreshSearch();
+    locate(plan,+hit.dataset.id);
+  };
+  $('batchResult').onkeydown=e=>{
+    if(e.target.matches('.evalHit[data-jump]') && (e.key==='Enter'||e.key===' ')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  };
+  for(const b of document.querySelectorAll('dialog [data-close]')) b.onclick=()=>b.closest('dialog').close();
+}
+// ── Bootstrap ──
+function init() {
+  document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
+  $('sliders').innerHTML=params.map(([key,name,min,max,val])=>`<div class="slider">
+    <div class="flex items-center justify-between"><label class="label" for="${key}">${name}</label>
+    <input type="number" aria-label="${name} 数值" class="num" id="${key}Num" min="${min}" max="${max}" value="${val}"></div>
+    <input id="${key}" type="range" min="${min}" max="${max}" value="${val}">
+    <div class="flex justify-between limits"><span>${min}</span><span id="${key}Max">${max}</span></div></div>`).join('');
+  params.forEach(([key])=>{
+    const box=$(key+'Num');
+    $(key).oninput=e=>{syncParam(key,e.target.value);fromSidebar();};
+    box.oninput=()=>{
+      if(box.value===''||+box.value<+box.min) return;
+      syncParam(key,box.value,true);
+      fromSidebar();
+    };
+    box.onblur=()=>{
+      if(box.value!==''&&+box.value<+box.min) {
+        syncParam(key,box.min);
+        fromSidebar(0);
+      } else syncParam(key,$(key).value);
+    };
+    box.onkeydown=e=>{if(e.key==='Enter') box.blur();};
+  });
+  $('useBudget').onchange=()=>{
+    $('tokenBudget').disabled=$('budgetHelp').hidden=!$('useBudget').checked;
+    fromSidebar(0);
+  };
+  $('tokenBudget').oninput=()=>{if(+$('tokenBudget').value>=8) fromSidebar();};
+  $('tokenBudget').onblur=()=>{
+    if($('tokenBudget').disabled) return;
+    $('tokenBudget').value=options().tokenBudget;
+    if(+currentPlan().settings.tokenBudget!==+$('tokenBudget').value) fromSidebar(0);
+  };
+  $('tokenBudget').onkeydown=e=>{if(e.key==='Enter') e.target.blur();};
+  for(const el of $('modes').children) el.onclick=()=>changePlan(currentPlan(),{mode:el.textContent},0);
+  $('editSep').onclick=()=>{
+    const edit=$('sepEditor').hidden;
+    $('sepEditor').hidden=!edit;$('chips').hidden=edit;
+    if(edit) $('seps').focus();
+  };
+  $('seps').oninput=()=>{renderChips();fromSidebar();};
+  for(const key of ['pattern','isRegex','repeatHeader']) $(key).oninput=()=>fromSidebar();
+  $('lint').oninput=()=>recompute(activePlans(AppState),50);
+  for(const key of ['invisible','badges','query','k']) $(key).oninput=refreshSearch;
+  $('fold').onclick=()=>fold($('fold').getAttribute('aria-expanded')==='true');
+  $('theme').onclick=()=>theme(!document.documentElement.classList.contains('dark'));
+  $('reset').onclick=()=>{reset();toast('已恢复默认设置与示例原文');};
+  bindLibrary();
+  $('copyJSON').onclick=()=>copyText(jsonResult());
+  $('export').onclick=()=>download(jsonResult(),'application/json','chunking-result.json');
+  $('markdownExport').onclick=()=>{
+    const threshold=$('lowScore').valueAsNumber;
+    if(!Number.isFinite(threshold)||threshold<0) {
+      $('batchOpen').click();
+      $('lowScore').focus();
+      runBatch();
+      return;
+    }
+    const report=markdownReport(activePlans(AppState),$('questions').value,threshold,$('lint').checked,$('dedupe').checked);
+    download(report,'text/markdown','切分评测报告.md');
+  };
+  const source=document.querySelector('.source');
+  document.addEventListener('dragover',e=>{
+    if(!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();source.classList.add('drag');
+  });
+  document.addEventListener('dragleave',e=>{if(!e.relatedTarget) source.classList.remove('drag');});
+  document.addEventListener('drop',e=>{
+    source.classList.remove('drag');
+    if(!e.dataTransfer.files.length) return;
+    e.preventDefault();loadFiles(e.dataTransfer.files,library.docs.length>1);
+  });
+  AppState.custom=loadPresets();
+  $('source').addEventListener('input',()=>{
+    const doc=library.docs[library.active];
+    if(doc.name==='RAG 实践指南.md' && library.docs.length===1 && doc.text===SAMPLE && $('source').value!==SAMPLE) {
+      doc.name='原文.txt';
+      $('docSelect').options[0].text=doc.name;
+      $('docSelect').title=doc.name;
+    }
+    invalidateClean(true);
+    recompute(activePlans(AppState),50);
+  });
+  bindCleaner();
+  bindPresets();
+  bindComparison();
+  bindBatch();
+  reset(true);
+}
+if(typeof document!=='undefined') init();
+</script>
+</body>
+</html>
